@@ -40,6 +40,9 @@ private struct RouterSettingsSection: View {
             SettingsLink(symbol: "hand.raised.fill", title: "Ad blocking", value: onOff(model.config?.dns.adblock.enabled)) { AdblockPage() }
             SettingsLink(symbol: "server.rack", title: "DNS") { DNSPage() }
             SettingsLink(symbol: "house.fill", title: "From outside", value: inboundSummary(model.config)) { InboundPage() }
+            if model.status?.display?.present == true || model.isDemo {
+                SettingsLink(symbol: "display", title: "Display") { DisplayPage() }
+            }
         }
         Section {
             SettingsLink(symbol: "wifi.router.fill", title: "Router name", value: model.config?.system.name ?? "") { RouterNamePage() }

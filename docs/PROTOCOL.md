@@ -201,7 +201,7 @@ devices behind a wired port losing their connection when the port
 changes hands or a network on it changes its VLAN ID).
 
 The document's format is `version` 3. (Format 3 added
-`system.bluetooth_only` and `system.timezone`; `vlan`, `pppoe`, `tagged`,
+`system.bluetooth_only`, `system.timezone` and `system.display`; `vlan`, `pppoe`, `tagged`,
 `shaping` and `data` for wired ports; `vlan` and `discovery` for
 networks; `shaping` and `data` for saved Wi-Fi networks and
 `wan.phone`; `inbound`; `groups`, with `groups` in a rule's `src` and
@@ -232,12 +232,17 @@ left unset it is `""`.
 Its parts, briefly:
 
 ```
-system      {name country ssh{enabled authorized_keys[]} bluetooth_only timezone}
+system      {name country ssh{enabled authorized_keys[]} bluetooth_only timezone display{flip join}}
             bluetooth_only: the router does not listen on TCP
             timezone: the IANA name of the zone schedules are kept in
             ("Europe/Berlin"), "" until one is set. The app sets it to
             the phone's when it finds it empty. A name the router's
             copy of the zone database lacks is refused.
+            display: the status display, if one is connected. flip: the
+            picture is upside down. join (true unless set false; a
+            document without it reads as true): the main screen shows
+            how to join the main Wi-Fi network, a code and the name and
+            password.
 wifi[]      {id ssid passphrase security hidden isolate network enabled}
             the Wi-Fi networks broadcast; the first ("main") always exists
 networks[]  {id name address ula_prefix isolated route vlan discovery}
@@ -454,6 +459,12 @@ held[]     {mac why group? until?}
            paused itself), else its group's why, with the group's id
            and until. A member whose allow_until has not passed is not
            held by its group's schedule or timer.
+display    {present model? refreshed? error?}
+           the status display: present false and nothing else while
+           none is connected. model: what it is ("Waveshare
+           Pico-ePaper-3.7"); refreshed: when its picture last changed
+           (unix time; a change of it alone causes no status event);
+           error: why the last picture could not be drawn, for people.
 ```
 
 A device that is held is treated in every respect as one with `paused`
@@ -580,7 +591,15 @@ that has a port forwarded to it.
 | `system.logs` | – | `[string]` |
 | `system.reboot` / `system.poweroff` | – | `{}` |
 | `system.factory_reset` | – | `{}` – erases settings, pairings and the router's key |
+| `display.refresh` | – | `{}` – a full refresh of the status display now, which clears traces of earlier pictures; error `not_found` while none is connected |
+| `display.preview` | – | `{png}` – the picture on the display (or what it would be with none) as a black and white PNG of 480 × 280, base64: a few kilobytes |
 | `updates.check` | – | `{}` – look for newer block lists and a newer country database now, also while the uplink in use has a data limit, when the router does not look by itself |
+
+Before the router turns off or restarts on request (`system.poweroff`,
+`system.reboot`, `system.factory_reset`, the power button held, the
+restart that finishes an update), it puts a last picture on the
+display and waits up to eight seconds for it: e-paper keeps it without
+power.
 
 The app sends `system.set_time` at the start of every session: the Pi has
 no battery-backed clock. The clock is set if it differs by more than two

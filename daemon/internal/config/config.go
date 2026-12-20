@@ -77,6 +77,32 @@ type System struct {
 	// such as "Europe/Berlin": schedules are kept in its time, daylight
 	// saving included. Empty until a phone has said where it is.
 	Timezone string `json:"timezone"`
+	// Display is the status display on the router, if one is connected.
+	Display Display `json:"display"`
+}
+
+// Display holds the settings of the e-paper status display.
+type Display struct {
+	// Flip turns the picture upside down, for a display whose cable
+	// leaves on the other side.
+	Flip bool `json:"flip"`
+	// Join shows how to join your Wi-Fi: a code to scan, the name and
+	// the password. Anyone who can see the router can then join.
+	Join bool `json:"join"`
+}
+
+// UnmarshalJSON reads the system section with the display showing how
+// to join your Wi-Fi unless the document says otherwise: settings saved
+// before there were displays have no display section, and a bool that is
+// missing would otherwise read as false.
+func (s *System) UnmarshalJSON(b []byte) error {
+	type plain System
+	v := plain{Display: Display{Join: true}}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*s = System(v)
+	return nil
 }
 
 type SSH struct {
@@ -685,7 +711,7 @@ type Device struct {
 func Default() *Config {
 	return &Config{
 		Version: SchemaVersion,
-		System:  System{Name: "Porter"},
+		System:  System{Name: "Porter", Display: Display{Join: true}},
 		Radios:  []Radio{{ID: "builtin", Role: RoleAP, Band: "5"}},
 		Ethernet: []EthPort{
 			{Name: "eth0", Role: EthWAN, Network: MainNetwork},
@@ -918,8 +944,8 @@ func (s *Store) Load() (*Config, error) {
 // When SchemaVersion is raised, the step from the previous version goes
 // here. Without it a router that updates itself would lose its settings.
 //
-// Format 3 only added fields (system.bluetooth_only and system.timezone,
-// a wired port's vlan, pppoe, tagged, shaping and data, a network's vlan
+// Format 3 only added fields (system.bluetooth_only, system.timezone and
+// system.display, a wired port's vlan, pppoe, tagged, shaping and data, a network's vlan
 // and discovery, shaping and data for a saved Wi-Fi network and for a
 // phone, inbound, groups with a rule's src.groups and a device's
 // allow_until) and two kinds of action (source: and only:), so format

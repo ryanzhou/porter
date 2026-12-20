@@ -156,6 +156,8 @@ public enum DemoRouter {
                 return try RouterConnection.makeEncoder().encode(HomeDeviceAdded(id: id, conf: conf, host: DemoRouter.homeName))
             case "system.set_time":
                 return Data(#"{"adjusted":false}"#.utf8)
+            case "display.preview":
+                return try RouterConnection.makeEncoder().encode(DisplayPreview(png: DemoRouter.displayPreview))
             default:
                 return Data("{}".utf8)
             }
@@ -176,7 +178,8 @@ public enum DemoRouter {
 
     static let configJSON = """
     {"version":3,"rev":12,
-     "system":{"name":"Porter","country":"AU","ssh":{"enabled":false,"authorized_keys":[]},"bluetooth_only":false,"timezone":"\(timeZone)"},
+     "system":{"name":"Porter","country":"AU","ssh":{"enabled":false,"authorized_keys":[]},"bluetooth_only":false,"timezone":"\(timeZone)",
+               "display":{"flip":false,"join":true}},
      "radios":[{"id":"builtin","role":"ap","band":"5","channel":0,"width":0},
                {"id":"usb:9c:ef:d5:12:34:56","role":"wan","band":"","channel":0,"width":0}],
      "ethernet":[{"name":"end0","role":"wan","network":"lan","tagged":[],"vlan":7,
@@ -448,6 +451,7 @@ public enum DemoRouter {
          "shaping":\(shaping),
          "data":\(data),
          \(groups),
+         "display":{"present":true,"model":"Waveshare Pico-ePaper-3.7","refreshed":\(now - 140)},
          "geoip":{"available":true,"date":"2026-11"},
          "adblock":{"enabled":true,"domains":78215,"blocked":1284,
                     "lists":[{"url":"https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts","domains":78215,"updated":\(now - 21_600)}]}}

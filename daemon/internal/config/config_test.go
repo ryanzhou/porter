@@ -1028,3 +1028,45 @@ func TestShaping(t *testing.T) {
 		}
 	}
 }
+
+// The display shows how to join your Wi-Fi unless it was switched off:
+// settings from before there were displays, and a display section
+// without the switch, read as on.
+func TestDisplayDefaults(t *testing.T) {
+	c := ready()
+	if !c.System.Display.Join || c.System.Display.Flip {
+		t.Fatalf("defaults: %+v", c.System.Display)
+	}
+	b, _ := json.Marshal(c)
+	var doc map[string]any
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	system := doc["system"].(map[string]any)
+	for name, section := range map[string]any{"none": nil, "empty": map[string]any{}, "flipped": map[string]any{"flip": true}, "off": map[string]any{"join": false}} {
+		if section == nil {
+			delete(system, "display")
+		} else {
+			system["display"] = section
+		}
+		raw, _ := json.Marshal(doc)
+		var got Config
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got.Normalize()
+		if err := got.Validate(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		want := Display{Join: name != "off", Flip: name == "flipped"}
+		if got.System.Display != want {
+			t.Errorf("%s: %+v, want %+v", name, got.System.Display, want)
+		}
+	}
+	system["display"] = map[string]any{"join": "yes"}
+	raw, _ := json.Marshal(doc)
+	var got Config
+	if err := json.Unmarshal(raw, &got); err == nil {
+		t.Error("a display switch that is not true or false was accepted")
+	}
+}

@@ -122,6 +122,10 @@ func (c *Core) firmwareInstall() *proto.Error {
 		})
 		err := c.opt.Update.Install(context.Background(), updateClient, c.opt.UpdateURL, m, c.opt.Version, func(phase string, percent int) {
 			c.setFirmwareProgress(FirmwareProgress{State: "installing", Phase: phase, Percent: percent, Version: m.Version})
+			if phase == "restart" {
+				// The restart follows as soon as this returns.
+				c.goodbye("update", m.Version)
+			}
 		})
 		if err != nil {
 			c.log.Error("update failed", "version", m.Version, "err", err)

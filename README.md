@@ -50,7 +50,9 @@ and can send some or all of your traffic through your VPN.
 - A **Mac with Xcode 16** or later, to put the app on your phone
 - Optional: an Ethernet cable to get online by wire, a USB Wi-Fi adapter
   for a second radio, your phone's USB cable to share its data, a
-  micro-HDMI cable and keyboard for troubleshooting
+  micro-HDMI cable and keyboard for troubleshooting, and a small e-paper
+  display that shows how the router is doing (see
+  [A status display](#a-status-display))
 
 ## 1. Flash the router
 
@@ -567,6 +569,63 @@ network. Settings shows under **Connection** which one is in use.
 | Short press | Lets a new phone pair |
 | Hold 1 second, release | Shuts down |
 | Press while off | Starts up |
+
+### A status display
+
+A small e-paper display on the router shows at a glance whether it is
+online, and how to join your Wi-Fi. It needs no power to keep its
+picture, so it shows the last state even with the router unplugged.
+
+**What to buy.** A Waveshare **Pico-ePaper-3.7** (3.7 inches, 480 × 280,
+black and white) and eight female-to-female jumper wires, or the cable
+that comes with Waveshare's e-paper driver boards. The display is made
+for a Raspberry Pi Pico, but its eight pins connect to the Pi 5 like
+this:
+
+| Display | Pi header pin | Pi GPIO |
+|---|---|---|
+| VCC | 1 (3.3 V) | |
+| GND | 6 | |
+| DIN | 19 | GPIO 10 (SPI0 MOSI) |
+| CLK | 23 | GPIO 11 (SPI0 SCLK) |
+| CS | 24 | GPIO 8 (SPI0 CE0) |
+| DC | 22 | GPIO 25 |
+| RST | 11 | GPIO 17 |
+| BUSY | 18 | GPIO 24 |
+
+Turn the router off before connecting it. There is nothing to set up:
+the router finds the display by itself within a few minutes of it being
+connected, and draws on it from then on.
+
+**What it shows.** At the top, in large letters, how the router is
+online: **Online**, **Connecting**, **No internet** or **Sign in needed**,
+white on black when something is wrong so that it can be seen across a
+room, with the router's name and the time of the picture. Below, the
+internet source in use, what to do about a problem (which device to sign
+in on, for instance), the VPN, the devices online and the traffic of the
+last minute; on the right a code to scan with an iPhone's camera to join
+your Wi-Fi, with its name and password. At the bottom, when there is
+something to say: a data limit nearly used up, a group paused, a Wi-Fi
+network that is not broadcast. While the router is not set up, is
+ready to pair a phone or installs an update, the display says so, and
+when it is turned off or restarts from the app or the power button, it
+says that, with the time.
+
+The display changes only when something on it changes, and then mostly
+without flashing; every so often, and when the state changes, it
+flashes black and white for a few seconds to clear faint traces of
+earlier pictures.
+
+In the app, Settings → **Display** (shown while a display is connected)
+has the picture as it is on the display and two settings:
+
+- **Upside down**, for a display mounted with its cable on the other side.
+- **Show how to join your Wi-Fi**, on at first. Anyone who can see the
+  router can then join your Wi-Fi; switch it off where that is not what
+  you want, and the display shows the devices and the traffic larger
+  instead.
+
+**Refresh now** there clears faint traces of earlier pictures.
 
 ## Troubleshooting
 

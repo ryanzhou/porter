@@ -225,6 +225,16 @@ for mod in sch_cake sch_ingress cls_u32 act_mirred ifb; do
 done
 echo "==> kernel has CAKE and what it needs to shape both ways"
 
+# And for the status display: SPI as a device porterd can open (spidev),
+# and the Pi 5's SPI controller in RP1 (spi-dw-mmio, on spi-dw). The GPIO
+# character device and RP1's GPIO driver are built into Raspberry Pi's
+# kernel; these three are modules there.
+for mod in spidev spi-dw spi-dw-mmio; do
+    grep -Eqs "(^|/)$mod\.ko" "$ROOT"/lib/modules/*/modules.dep "$ROOT"/lib/modules/*/modules.builtin \
+        || { echo "the kernel in this image has no $mod module; a status display could not be driven" >&2; exit 1; }
+done
+echo "==> kernel has SPI for the status display"
+
 # Trim what was only needed to install packages.
 rm -rf "$ROOT"/var/lib/apt/lists/* "$ROOT"/var/cache/apt/* "$ROOT"/var/log/*.log "$ROOT"/var/log/apt
 

@@ -25,6 +25,7 @@ import (
 	"github.com/ryanzhou/porter/daemon/internal/config"
 	"github.com/ryanzhou/porter/daemon/internal/ddns"
 	"github.com/ryanzhou/porter/daemon/internal/devices"
+	"github.com/ryanzhou/porter/daemon/internal/display"
 	"github.com/ryanzhou/porter/daemon/internal/dnsfwd"
 	"github.com/ryanzhou/porter/daemon/internal/flows"
 	"github.com/ryanzhou/porter/daemon/internal/fw"
@@ -146,6 +147,10 @@ type Core struct {
 	heard        atomic.Pointer[heardTime]
 	groupWas     map[string]sched.State
 	groupRev     uint64
+
+	// disp is the status display, which runs on its own and is handed
+	// the status as a picture to show (see display.go).
+	disp *display.Manager
 
 	geo *geoip.DB
 	ads *adblock.Manager
@@ -351,6 +356,7 @@ func New(opt Options) (*Core, error) {
 	c.srv = &vpn.Server{Log: c.log, OnChange: c.Kick, UserspaceImpl: opt.WGUserspace}
 	c.ddns = &ddns.Manager{Log: c.log, OnChange: c.Kick}
 	c.reachNow = make(chan struct{}, 1)
+	c.disp = display.NewManager(c.log, c.Kick)
 	c.vpn = &vpn.Manager{Log: c.log, OnChange: c.Kick, UserspaceImpl: opt.WGUserspace, Resolve: c.resolveDirect}
 	c.vpn.Carrying = func(id string) (bool, string) {
 		if paths, running := c.mpq.Health(id); !running || paths == 0 {
@@ -448,6 +454,7 @@ func (c *Core) Run(ctx context.Context) error {
 			c.reqs <- func() { c.openPairing(2 * time.Minute) }
 		} else {
 			c.log.Info("power button held: shutting down")
+			c.goodbye("off", "")
 			system.Poweroff()
 		}
 	})
@@ -458,6 +465,7 @@ func (c *Core) Run(ctx context.Context) error {
 	go c.settleUpdate(ctx)
 	go c.ddns.Run(ctx)
 	go c.runAddressCheck(ctx)
+	go c.disp.Run(ctx)
 	system.Notify("READY=1")
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()

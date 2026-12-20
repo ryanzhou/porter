@@ -156,6 +156,26 @@ public struct SystemConfig: Codable, Equatable {
     /// The IANA name of the time zone schedules are kept in, like
     /// "Europe/Berlin"; nil or empty while none is set.
     public var timezone: String?
+    /// The settings of the status display; nil from a router too old to
+    /// have them.
+    public var display: DisplaySettings?
+}
+
+/// How the status display on the router shows things.
+public struct DisplaySettings: Codable, Equatable {
+    /// The picture is upside down, for a display whose cable leaves on
+    /// the other side. Nil reads as false.
+    public var flip: Bool?
+    /// The display shows how to join your Wi-Fi. Nil reads as true.
+    public var join: Bool?
+
+    public init(flip: Bool? = nil, join: Bool? = nil) {
+        self.flip = flip
+        self.join = join
+    }
+
+    public var isFlipped: Bool { flip ?? false }
+    public var showsJoin: Bool { join ?? true }
 }
 
 public struct SSHConfig: Codable, Equatable {
@@ -1102,6 +1122,38 @@ public struct RouterStatus: Codable, Equatable {
     public var clock: ClockStatus?
     public var groups: [GroupStatus]?
     public var held: [HeldDevice]?
+    /// The status display on the router; nil from a router too old to
+    /// drive one.
+    public var display: DisplayStatus?
+}
+
+/// The status display on the router.
+public struct DisplayStatus: Codable, Equatable {
+    /// A display is connected; everything else is empty while none is.
+    public var present: Bool
+    public var model: String?
+    /// When the picture last changed (unix time).
+    public var refreshed: Int64?
+    public var error: String?
+
+    public init(present: Bool, model: String? = nil, refreshed: Int64? = nil, error: String? = nil) {
+        self.present = present
+        self.model = model
+        self.refreshed = refreshed
+        self.error = error
+    }
+}
+
+/// The picture on the display, as a PNG.
+public struct DisplayPreview: Codable, Equatable {
+    /// Base64.
+    public var png: String
+
+    public init(png: String) {
+        self.png = png
+    }
+
+    public var data: Data? { Data(base64Encoded: png) }
 }
 
 /// What the router knows of the time, for schedules.
@@ -1922,6 +1974,11 @@ public extension RouterAPI {
     func setTime(_ date: Date = Date()) async throws {
         try await run("system.set_time", ["unix_ms": Int64(date.timeIntervalSince1970 * 1000)])
     }
+    /// A full refresh of the status display now: clears faint traces of
+    /// earlier pictures, and makes the display flash.
+    func refreshDisplay() async throws { try await run("display.refresh") }
+    /// The picture on the status display, or what it would show.
+    func displayPreview() async throws -> DisplayPreview { try await call("display.preview") }
     func reboot() async throws { try await run("system.reboot") }
     func powerOff() async throws { try await run("system.poweroff") }
     func factoryReset() async throws { try await run("system.factory_reset") }

@@ -44,6 +44,16 @@ final class DemoTests: XCTestCase {
         XCTAssertEqual(status.vpns.first?.state, "up")
         XCTAssertTrue(status.geoip.available)
 
+        // A status display, its settings, and the picture on it: a PNG
+        // of the panel's size.
+        XCTAssertEqual(status.display?.present, true)
+        XCTAssertEqual(sample.system.display, DisplaySettings(flip: false, join: true))
+        let preview = try await router.displayPreview()
+        let png = try XCTUnwrap(preview.data)
+        XCTAssertEqual(Array(png.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        // The width and height in the header: 480 × 280.
+        XCTAssertEqual(Array(png[16..<24]), [0, 0, 0x01, 0xE0, 0, 0, 0x01, 0x18])
+
         // A wired source that signs in to its provider under a VLAN ID,
         // at home; on the road its cable is out.
         let wired = try XCTUnwrap(status.wan.first)

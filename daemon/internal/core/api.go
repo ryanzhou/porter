@@ -17,6 +17,7 @@ import (
 	"github.com/ryanzhou/porter/daemon/internal/ble"
 	"github.com/ryanzhou/porter/daemon/internal/config"
 	"github.com/ryanzhou/porter/daemon/internal/devices"
+	"github.com/ryanzhou/porter/daemon/internal/display"
 	"github.com/ryanzhou/porter/daemon/internal/dnsfwd"
 	"github.com/ryanzhou/porter/daemon/internal/flows"
 	"github.com/ryanzhou/porter/daemon/internal/fw"
@@ -432,6 +433,9 @@ type Status struct {
 	Clock  ClockStatus   `json:"clock"`
 	Groups []GroupStatus `json:"groups"`
 	Held   []HeldDevice  `json:"held"`
+	// Display is the status display on the router: present false and
+	// nothing else while none is connected.
+	Display display.Status `json:"display"`
 }
 
 // GeoIPStatus says whether country rules and country display can work.
@@ -506,6 +510,9 @@ func (c *Core) status() Status {
 		st.GeoIP = GeoIPStatus{Available: true, Date: c.geo.Date}
 	}
 	st.Adblock = c.ads.Status()
+	if c.disp != nil {
+		st.Display = c.disp.Status()
+	}
 	st.Inbound = c.inboundStatus(cfg, c.active(states))
 	if a := c.active(states); a != nil {
 		st.Internet, st.Active = a.Internet, a.If
@@ -563,8 +570,12 @@ func (c *Core) status() Status {
 // than a counter or the clock changed.
 func (c *Core) publishStatus() {
 	st := c.status()
+	// The display is handed every status: whether anything it shows has
+	// changed is for it to tell.
+	c.showStatus(&st)
 	stable := st
 	stable.Time, stable.Uptime, stable.Temp = 0, 0, 0
+	stable.Display.Refreshed = 0
 	stable.Adblock.Blocked = 0
 	stable.VPNs = append([]VPNStatus(nil), st.VPNs...)
 	for i := range stable.VPNs {
@@ -1369,13 +1380,36 @@ func (c *Core) dispatch(sess *apiSession, req *proto.Request) (any, *proto.Error
 
 	case "system.reboot":
 		c.do(func() { c.devs.Save() })
-		go func() { time.Sleep(500 * time.Millisecond); system.Reboot() }()
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			c.goodbye("restart", "")
+			system.Reboot()
+		}()
 		return nil, nil
 
 	case "system.poweroff":
 		c.do(func() { c.devs.Save() })
-		go func() { time.Sleep(500 * time.Millisecond); system.Poweroff() }()
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			c.goodbye("off", "")
+			system.Poweroff()
+		}()
 		return nil, nil
+
+	case "display.refresh":
+		// A full refresh now, which clears what earlier pictures left.
+		if c.disp == nil || !c.disp.Refresh() {
+			return nil, proto.Errf(proto.ErrNotFound, "There is no display connected to the router.")
+		}
+		return nil, nil
+
+	case "display.preview":
+		// The picture on the display, or what it would be with none.
+		var png []byte
+		if c.disp != nil {
+			png = c.disp.Preview()
+		}
+		return map[string]string{"png": base64.StdEncoding.EncodeToString(png)}, nil
 
 	case "system.factory_reset":
 		// Wipes all settings, pairings and the router's identity. Done on
@@ -1396,7 +1430,11 @@ func (c *Core) dispatch(sess *apiSession, req *proto.Request) (any, *proto.Error
 				}
 			}
 		})
-		go func() { time.Sleep(500 * time.Millisecond); system.Reboot() }()
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			c.goodbye("erased", "")
+			system.Reboot()
+		}()
 		return nil, nil
 	}
 	return nil, proto.Errf(proto.ErrUnknown, "unknown method "+req.Method)

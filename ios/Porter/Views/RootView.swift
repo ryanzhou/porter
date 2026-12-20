@@ -129,6 +129,8 @@ struct DemoScreen: View {
             NavigationStack { DataLimitPage(target: SmoothingTarget(key: RouterConfig.uplinkPhone)) }
         case "smoothing":
             NavigationStack { SmoothingPage(target: joinedSource) }
+        case "display":
+            NavigationStack { DisplayPage() }
         case "setup":
             NavigationStack { SetupView() }
         case "connect":

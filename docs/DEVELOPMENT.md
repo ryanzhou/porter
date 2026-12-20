@@ -596,6 +596,77 @@ every subsystem against it and against what the network is doing.
 - **Firewall replacement** is atomic, and the ruleset is left in place
   when the daemon stops, so a restarting daemon never leaves the router
   open.
+- **The status display.** A Waveshare Pico-ePaper-3.7 (480 × 280,
+  black and white, an SSD1677-class controller) on the header's SPI0,
+  with RST, D/C and BUSY on GPIO 17, 25 and 24. Nothing is installed for
+  it: `internal/epd` talks to it through `/dev/spidev0.0` (mode 0,
+  4 MHz, `SPI_IOC_MESSAGE`, data split into transfers of spidev's
+  `bufsiz`) and the GPIO character device's uAPI v2 on the chip
+  labelled `pinctrl-rp1` (found by its label: gpiochip0 or gpiochip4
+  depending on the kernel), with the few ioctls written out rather than
+  a library: they are four, and the structures are fixed by the kernel
+  (a test checks their sizes and numbers). SPI and GPIO are behind two
+  small interfaces, and the tests drive the driver with a fake
+  controller.
+  *The driver* follows Waveshare's own (their register settings,
+  sequences and waveform tables, under their MIT-style notice at the top
+  of `epd.go`): a reset and their black-and-white initialisation, the
+  picture into memory, a waveform, the update, and deep sleep, from
+  which only another reset wakes it, after every picture. The panel's
+  memory is the picture standing up, so the landscape picture is turned
+  (`epd.Pack`, with `flip` for the other way round). A full refresh uses
+  the `1Gray_GC` waveform (three seconds, the panel flashing, nothing
+  left of earlier pictures); a fast one `1Gray_DU` (a fraction of a
+  second, only changing pixels driven). Waveshare's code keeps the
+  controller awake between fast refreshes, so that its memory still
+  holds the picture before; here the controller sleeps, so a fast
+  refresh writes the picture before into the second memory and the new
+  one into the first.
+  *Finding it.* Nothing can be read back (there is no MISO), so BUSY
+  tells: pulled down, it stays low with nothing connected, while a
+  panel raises it during its software reset and while it fills its
+  memory, and lowers it again within milliseconds. With no spidev
+  device or no RP1 GPIO chip there is no display; otherwise the router
+  looks once at start and every three minutes while there is none, and
+  a refresh that waits for BUSY for 15 seconds (five times what a full
+  one takes) counts the display as gone and goes back to looking.
+  All of it runs in a goroutine of its own (`display.Manager`): the
+  control loop hands it a model of the picture on every pass
+  (`Core.showStatus`, worded in `core/display.go`) and never waits for
+  it. The status says whether there is a display (`display`).
+  *When to refresh.* E-paper wears with every refresh and a full one
+  flashes, so the picture is drawn on every model and once a minute and
+  compared with what is on the panel, without the time, which is only
+  stamped on a picture drawn for another reason; nothing changed means
+  nothing is sent. A change that matters (another screen, state, source,
+  VPN, notice or join code: `Model.Significant`) is shown with a full
+  refresh once it has stood for three seconds (twenty at most while it
+  keeps changing), so that a reconnect flashes once and not three
+  times. Numbers alone (traffic, devices, the small print) are shown
+  with a fast refresh, at most once a minute. Fast refreshes leave
+  faint traces, so after ten of them or half an hour the next one is
+  full, and the panel is refreshed fully once a day regardless
+  (`display.Policy`, tested with a clock of its own).
+  *The last picture.* Turning off, restarting, a factory reset and the
+  restart that finishes an update draw a last picture ("Turned off at
+  14:32") and wait for it, eight seconds at most, before going on:
+  e-paper keeps it without power. Nothing is drawn after it for three
+  minutes, in case the restart does not happen. When porterd merely
+  stops, the picture is left as it is.
+  *Drawing.* `internal/display` draws in pure black and white with the
+  Go fonts (medium and bold; every glyph started on a whole pixel and
+  cut a little under half coverage, so that strokes keep their weight),
+  icons as vector shapes, and the join code with `rsc.io/qr` (BSD
+  licence) at the largest whole number of pixels per module that fits,
+  with its quiet zone. Every string is measured and ends in "…" rather
+  than leave its box; a password is never cut short, but takes two lines
+  or is left out. `PORTER_EPD_PREVIEWS=<dir> go test
+  ./internal/display -run TestPreviews` writes every screen for a set
+  of sample statuses as PNG files, twice the size, and a contact sheet
+  (`all.png`). The demo mode's picture (`DemoDisplay.swift`) comes from
+  the same code: `PORTER_DEMO_PREVIEW=1 go test ./internal/display -run
+  TestDemoPreview` writes it again, and the test fails while it is out
+  of date.
 
 ## The image
 
@@ -862,7 +933,7 @@ project file.
 sample router and never touches Bluetooth. `-demoScreen <name>` opens one
 screen directly: a tab name (`overview`, `internet`, `devices`, `vpn`,
 `settings`) or `traffic`, `flows`, `speedtest`, `device`, `adblock`,
-`networks`, `outside`, `smoothing`, `datalimit`, `group`, `software`, `setup`, `connect`, `share`. The *iOS* workflow
+`networks`, `outside`, `smoothing`, `datalimit`, `display`, `group`, `software`, `setup`, `connect`, `share`. The *iOS* workflow
 uses this to publish screenshots as an artifact.
 
 **Two ways of changing things.** Most controls apply at once: the app
