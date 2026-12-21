@@ -77,3 +77,24 @@ func TestManagerPlay(t *testing.T) {
 	m.Play(nil, "")
 	expect("the status again", 7, 3)
 }
+
+func TestMonsterPictures(t *testing.T) {
+	out := os.Getenv("PORTER_EPD_PREVIEWS")
+	for i, m := range []Monster{{0, 1, 2}, {5, 9, 7}, {8, 4, 1}, {4, 6, 3}} {
+		img := MonsterPicture(m)
+		if out != "" {
+			if err := os.WriteFile(filepath.Join(out, "play-monster-"+string(rune('a'+i))+".png"), EncodePNG(img), 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	// The name fits beside the monster whatever its parts.
+	f := face(bold, 48)
+	for _, part := range monsterParts {
+		for _, p := range part {
+			if w := width(f, p.name); w > W-8-(14+H+8) {
+				t.Errorf("%q is %d pixels wide", p.name, w)
+			}
+		}
+	}
+}

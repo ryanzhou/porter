@@ -48,6 +48,9 @@ type artist struct {
 	img  *image.Gray
 	x, y int
 	s    float64
+	// paper is what white is drawn as; zero is plain white (see
+	// monsters.go).
+	paper uint8
 }
 
 type pt struct{ x, y float64 }
@@ -61,6 +64,9 @@ func (a artist) each(x0, y0, x1, y1 float64, ink bool, in func(x, y float64) boo
 	r := image.Rect(int(math.Floor(x0*u)), int(math.Floor(y0*u)), int(math.Ceil(x1*u))+1, int(math.Ceil(y1*u))+1).
 		Intersect(image.Rect(0, 0, int(a.s), int(a.s))).Add(image.Pt(a.x, a.y)).Intersect(a.img.Bounds())
 	v := level(ink)
+	if ink == white && a.paper != 0 {
+		v = a.paper
+	}
 	for py := r.Min.Y; py < r.Max.Y; py++ {
 		for px := r.Min.X; px < r.Max.X; px++ {
 			if in((float64(px-a.x)+0.5)/u, (float64(py-a.y)+0.5)/u) {

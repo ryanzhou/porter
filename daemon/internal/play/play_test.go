@@ -266,3 +266,52 @@ func TestList(t *testing.T) {
 		t.Errorf("%d apps, %d bytes of icons to send over Bluetooth", len(List()), size)
 	}
 }
+
+func TestMonsters(t *testing.T) {
+	rec := &screenRec{}
+	g := monsters.start(rec.show).(*monsterGame)
+	if g.state().(monsterState).Started {
+		t.Error("begun before anybody has tapped")
+	}
+	do(t, g, map[string]any{"do": "start"})
+	first := g.state().(monsterState)
+	do(t, g, map[string]any{"do": "start"})
+	if g.state() != any(first) || !first.Started {
+		t.Error("a second phone took the monster away")
+	}
+	// Swapping goes round in both directions, one part at a time, and is
+	// the same scene; a new monster is not, and differs in every part.
+	scene := rec.scene()
+	for i := 0; i < display.MonsterChoices; i++ {
+		do(t, g, map[string]any{"do": "swap", "part": 1, "step": -1})
+		if s := g.state().(monsterState); s.Parts[0] != first.Parts[0] || s.Parts[2] != first.Parts[2] || (i < display.MonsterChoices-1) == (s.Parts[1] == first.Parts[1]) {
+			t.Fatalf("after %d swaps: %v, was %v", i+1, s.Parts, first.Parts)
+		}
+	}
+	if rec.scene() != scene {
+		t.Error("a swap makes the display flash")
+	}
+	g.paint = func(display.Monster) *image.Gray { return nil }
+	for i := 0; i < 199; i++ {
+		before := g.m
+		do(t, g, map[string]any{"do": "mix"})
+		for p := range g.m {
+			if g.m[p] == before[p] || g.m[p] < 0 || g.m[p] >= display.MonsterChoices {
+				t.Fatalf("mixed %v into %v", before, g.m)
+			}
+		}
+	}
+	if rec.scene() == scene {
+		t.Error("a new monster is the same scene")
+	}
+	for _, bad := range []string{`{"do":"swap","part":3,"step":1}`, `{"do":"swap","part":-1,"step":1}`, `{"do":"swap","part":0,"step":7}`, `{"do":"eat"}`, `x`} {
+		if g.move([]byte(bad)) == nil {
+			t.Errorf("%s was taken for a move", bad)
+		}
+	}
+	for name, there := range map[string]bool{"0-0.png": true, "2-9.png": true, "3-0.png": false, "0-10.png": false, "0--1.png": false, "cat.png": false, "": false} {
+		if (g.file(name) != nil) != there {
+			t.Errorf("picture %q: %v", name, !there)
+		}
+	}
+}

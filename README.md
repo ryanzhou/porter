@@ -640,6 +640,9 @@ opens the same page on your own phone.
   hides behind tiles on the display; tap the picture of who it is, or
   the eyes to take more tiles away. A wrong guess takes tiles away too,
   so there is no losing. The names are said aloud by phones that can.
+- **Silly monsters** is for the same age: tap a head, a body or legs to
+  swap it, or the dice for a whole new monster. There are a thousand,
+  and each has a silly name of its own, said aloud as well.
 - **Drawing board** puts what a finger draws on the display.
 
 Several children can play together, each on a device of their own. The

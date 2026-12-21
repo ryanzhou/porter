@@ -1,0 +1,92 @@
+<style>
+#stage { display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; }
+.big { border-radius: 28px; background: #16798a; color: #fff; line-height: 1; box-shadow: 0 5px 0 #0d5461; }
+.big:active, .swap:active { transform: translateY(4px); }
+#go { width: min(56vw, 46vh); height: min(56vw, 46vh); border-radius: 50%; font-size: min(26vw, 21vh); padding: 0 0 0 .14em; animation: beat 1.6s infinite; }
+@keyframes beat { 50% { transform: scale(1.06) } }
+#monster { --s: min(calc(100vw - 172px), calc(100vh - 230px), 620px); display: grid; grid-template-columns: 62px var(--s) 62px; grid-template-rows: calc(var(--s) * .4) calc(var(--s) * .3) calc(var(--s) * .3); column-gap: 8px; align-items: center; }
+.part { width: var(--s); height: 100%; display: block; }
+/* The seams must not show: every picture is a hair taller than its place. */
+.part img { display: block; width: 100%; height: calc(100% + 1px); pointer-events: none; }
+.part.in img { animation: slide .22s; }
+@keyframes slide { from { transform: translateX(var(--from, 40px)); opacity: 0 } }
+.swap { width: 62px; height: 62px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.14); font-size: 30px; line-height: 1; color: #16798a; }
+#name { font-size: clamp(30px, 9vw, 54px); min-height: 1.2em; }
+#mix { width: min(100%, 420px); font-size: 46px; padding: 16px; }
+/* On a phone the monster has the room: a tap on it is as good as the
+   arrow, and one way round is enough. */
+@media (max-width: 540px) {
+  #monster { --s: min(calc(100vw - 84px), calc(100vh - 230px)); grid-template-columns: var(--s) 54px; column-gap: 4px; }
+  .swap { width: 54px; height: 54px; font-size: 26px; }
+  .swap[data-s="-1"] { display: none; }
+}
+</style>
+<script>
+"use strict";
+const stage = $("#stage");
+const src = (p, i) => "/files/" + p + "-" + i + ".png";
+let state = null, version = -1, built = false, sending = 0, talk = 0;
+// Said slowly, in its pieces, once nobody has swapped anything for a
+// moment.
+function say(name) {
+  clearTimeout(talk);
+  talk = setTimeout(() => {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(name.join(" "));
+      u.lang = "en"; u.rate = .85; u.pitch = 1.1 + Math.random() * .6;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }, 700);
+}
+// iOS speaks only after it has been asked to in answer to a tap.
+function wake() { try { speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) {} }
+async function act(m) {
+  sending++;
+  const s = await move(m);
+  sending--;
+  if (s && !sending) { show(s); say(s.name); }
+}
+function build() {
+  built = true;
+  const names = ["head", "body", "legs"];
+  stage.innerHTML = '<button id="name" aria-label="Say the name"></button><div id="monster">' + names.map((n, p) =>
+    '<button class="swap" data-p="' + p + '" data-s="-1" aria-label="Another ' + n + '">◀</button>' +
+    '<button class="part" data-p="' + p + '" data-s="1" aria-label="Another ' + n + '"><img alt=""></button>' +
+    '<button class="swap" data-p="' + p + '" data-s="1" aria-label="Another ' + n + '">▶</button>').join("") +
+    '</div><button class="big" id="mix" aria-label="A new monster">🎲</button>';
+  for (const b of document.querySelectorAll("[data-p]")) b.onclick = () => {
+    const p = +b.dataset.p, step = +b.dataset.s, n = state.choices;
+    // Shown here at once; the display follows as fast as it can.
+    state.parts[p] = (state.parts[p] + step + n) % n;
+    put(p, state.parts[p], step);
+    act({ do: "swap", part: p, step });
+  };
+  $("#mix").onclick = () => act({ do: "mix" });
+  $("#name").onclick = () => say(state.name);
+  // All the parts, so that none has to be waited for later.
+  for (let p = 0; p < 3; p++) for (let i = 0; i < state.choices; i++) new Image().src = src(p, i);
+}
+function put(p, i, step) {
+  const b = document.querySelectorAll(".part")[p], img = $("img", b);
+  if (img.getAttribute("src") === src(p, i)) return;
+  img.src = src(p, i);
+  b.style.setProperty("--from", (step < 0 ? -40 : 40) + "px");
+  b.classList.remove("in"); void b.offsetWidth; b.classList.add("in");
+}
+function show(s) {
+  state = s; version = s.version;
+  if (!s.started) {
+    if (built || !$("#go")) {
+      built = false;
+      stage.innerHTML = '<button class="big" id="go" aria-label="Play">▶</button>';
+      $("#go").onclick = () => { wake(); act({ do: "start" }); };
+    }
+    return;
+  }
+  if (!built) build();
+  s.parts.forEach((i, p) => put(p, i, 1));
+  $("#name").textContent = s.name.join("");
+}
+watch(900, (s) => { if (!sending && s.version !== version) show(s); });
+</script>
