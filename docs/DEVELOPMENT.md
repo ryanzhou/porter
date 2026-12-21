@@ -781,8 +781,8 @@ doing anything. Two cases need care:
   `migrations` there. Without that step the new version would reject
   the stored settings and start in the factory state. A field that is
   only new needs no step (`Normalize` fills in its default), but the
-  number is raised for it all the same, as it was for format 3 (not
-  again within format 3, which no release has had yet): the app
+  number is raised for it all the same, as it was for format 3 (which
+  releases have had since v0.3.0, so the next field needs format 4): the app
   writes the whole document back, an app that does not know the field
   would drop it, and the number is how that app finds out that it must
   not write.
