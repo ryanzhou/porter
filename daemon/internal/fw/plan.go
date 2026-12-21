@@ -131,7 +131,10 @@ type Plan struct {
 	Sources []PlanSource
 	SSH     bool
 	// Control: the app may connect over the router's own networks.
-	Control   bool
+	Control bool
+	// Play: an app runs on the status display, and its page may be opened
+	// from the router's own networks (see internal/play).
+	Play      bool
 	Intercept bool
 	// MDNS are the bridges of the networks between which multicast DNS is
 	// relayed (see internal/mdns): the router listens to it there.
@@ -307,10 +310,15 @@ type Runtime struct {
 	// has paused, those whose group is offline at this hour.
 	Held       []string
 	PortalDevs []string
+	// Play is as in Plan.
+	Play       bool
 	Learned    map[string][]Elem
 	Geo        func(country string) (v4, v6 []string)
 	GeoVersion string
 }
+
+// PlayPort is the TCP port of the page of an app on the display.
+const PlayPort = 80
 
 // BuildPlan compiles the configuration into a Plan.
 func BuildPlan(c *config.Config, rt Runtime) *Plan {
@@ -320,6 +328,7 @@ func BuildPlan(c *config.Config, rt Runtime) *Plan {
 		WANMTU:      rt.WANMTU,
 		SSH:         c.System.SSH.Enabled,
 		Control:     !c.System.BluetoothOnly,
+		Play:        rt.Play,
 		Intercept:   c.DNS.Intercept,
 		PortalDevs:  append([]string(nil), rt.PortalDevs...),
 		DeviceMarks: map[string]uint32{},

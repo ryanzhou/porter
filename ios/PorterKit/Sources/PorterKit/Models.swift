@@ -1125,6 +1125,51 @@ public struct RouterStatus: Codable, Equatable {
     /// The status display on the router; nil from a router too old to
     /// drive one.
     public var display: DisplayStatus?
+    /// The app that runs on the display; nil from a router too old to
+    /// have any.
+    public var app: RunningApp?
+}
+
+/// The game or app that runs on the router's display.
+public struct RunningApp: Codable, Equatable {
+    /// Empty while none does.
+    public var id: String
+    /// Where its page is, on the router's own networks.
+    public var url: String?
+
+    public init(id: String, url: String? = nil) {
+        self.id = id
+        self.url = url
+    }
+
+    public var link: URL? { url.flatMap { URL(string: $0) } }
+}
+
+/// A game or app the router comes with, to play on its display.
+public struct RouterApp: Codable, Equatable, Identifiable {
+    public var id: String
+    public var name: String
+    public var about: String
+    /// A square picture, black on white: a PNG in base64.
+    public var icon: String
+
+    public init(id: String, name: String, about: String, icon: String) {
+        self.id = id
+        self.name = name
+        self.about = about
+        self.icon = icon
+    }
+
+    public var iconData: Data? { Data(base64Encoded: icon) }
+}
+
+/// The answer to `apps.list`.
+public struct RouterApps: Codable, Equatable {
+    public var apps: [RouterApp]
+
+    public init(apps: [RouterApp]) {
+        self.apps = apps
+    }
 }
 
 /// The status display on the router.
@@ -1979,6 +2024,13 @@ public extension RouterAPI {
     func refreshDisplay() async throws { try await run("display.refresh") }
     /// The picture on the status display, or what it would show.
     func displayPreview() async throws -> DisplayPreview { try await call("display.preview") }
+    /// The games and apps the router has for its display.
+    func apps() async throws -> [RouterApp] {
+        let answer: RouterApps = try await call("apps.list")
+        return answer.apps
+    }
+    func startApp(id: String) async throws { try await run("apps.start", ["id": id]) }
+    func stopApp() async throws { try await run("apps.stop") }
     func reboot() async throws { try await run("system.reboot") }
     func powerOff() async throws { try await run("system.poweroff") }
     func factoryReset() async throws { try await run("system.factory_reset") }

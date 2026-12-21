@@ -627,6 +627,29 @@ has the picture as it is on the display and two settings:
 
 **Refresh now** there clears faint traces of earlier pictures.
 
+### Games on the display
+
+With a display connected, Settings → **Games & apps** has a few things
+for children to do on it. Pick one and it starts on the display, which
+shows a code: scan it with any phone or tablet that is on your Wi-Fi,
+and that becomes the controller. It needs neither the Porter app nor
+internet, so it works in a car or on a plane. **Play on this phone**
+opens the same page on your own phone.
+
+- **Who's hiding?** is for small children who cannot read yet. An animal
+  hides behind tiles on the display; tap the picture of who it is, or
+  the eyes to take more tiles away. A wrong guess takes tiles away too,
+  so there is no losing. The names are said aloud by phones that can.
+- **Drawing board** puts what a finger draws on the display.
+
+Several children can play together, each on a device of their own. The
+display takes a second or so to answer a tap, and flashes for a new
+picture. It goes back to the status when you tap **Stop**, or when nobody
+has played for ten minutes.
+
+The page can do nothing but play: it has no access to the router's
+settings, and it is there only while a game runs.
+
 ## Troubleshooting
 
 **The router does not appear in the app.** Give it a full minute after

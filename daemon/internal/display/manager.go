@@ -52,6 +52,7 @@ type Manager struct {
 
 	mu      sync.Mutex
 	model   *Model
+	play    *Model // what an app shows in its place; nil for none
 	flip    bool
 	status  Status
 	onPanel *image.Gray // what the panel shows; nil when not known
@@ -111,10 +112,39 @@ func (m *Manager) Update(model Model, flip bool) {
 	m.mu.Lock()
 	m.model, m.flip = &model, flip
 	m.mu.Unlock()
+	m.nudge()
+}
+
+func (m *Manager) nudge() {
 	select {
 	case m.wake <- struct{}{}:
 	default:
 	}
+}
+
+// Play shows an app's picture in place of the status, or with nil the
+// status again. The picture must not be changed afterwards. Like Update,
+// it never waits; of pictures that come faster than the panel can show
+// them, the last one counts.
+func (m *Manager) Play(picture *image.Gray, scene string) {
+	m.init()
+	m.mu.Lock()
+	m.play = nil
+	if picture != nil {
+		m.play = &Model{Screen: Play, Picture: picture, Scene: scene}
+	}
+	m.mu.Unlock()
+	m.nudge()
+}
+
+// current is what to show, with m.mu held: an app's picture if there is
+// one, except that pairing a phone and installing an update are not to
+// be missed.
+func (m *Manager) current() *Model {
+	if m.play != nil && (m.model == nil || (m.model.Screen != Pairing && m.model.Screen != Updating)) {
+		return m.play
+	}
+	return m.model
 }
 
 // Status says whether there is a display and how it is doing.
@@ -164,7 +194,7 @@ func (m *Manager) Farewell(model Model, limit time.Duration) {
 // what would be.
 func (m *Manager) Preview() []byte {
 	m.mu.Lock()
-	img, model := m.onPanel, m.model
+	img, model := m.onPanel, m.current()
 	m.mu.Unlock()
 	if img == nil {
 		if model == nil {
@@ -316,11 +346,15 @@ func (m *Manager) Run(ctx context.Context) {
 			next = lookAt
 		}
 		m.mu.Lock()
-		model, flip := m.model, m.flip
+		model, flip := m.current(), m.flip
 		m.mu.Unlock()
 		if panel != nil && model != nil && !now.Before(frozen) {
 			changed := !bytes.Equal(bare(model, flip), shownCmp)
-			a, again := m.Policy.Decide(now, changed, key(model, flip))
+			decide := m.Policy.Decide
+			if model.Screen == Play {
+				decide = m.Policy.Live
+			}
+			a, again := decide(now, changed, key(model, flip))
 			if a != None {
 				refresh(model, flip, a)
 			}

@@ -131,6 +131,8 @@ struct DemoScreen: View {
             NavigationStack { SmoothingPage(target: joinedSource) }
         case "display":
             NavigationStack { DisplayPage() }
+        case "apps":
+            NavigationStack { AppsPage() }
         case "setup":
             NavigationStack { SetupView() }
         case "connect":

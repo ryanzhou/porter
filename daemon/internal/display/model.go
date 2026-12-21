@@ -6,6 +6,7 @@ package display
 
 import (
 	"fmt"
+	"image"
 	"strings"
 	"time"
 )
@@ -26,6 +27,8 @@ const (
 	// Farewell is the last picture before the router turns off or
 	// restarts: e-paper keeps it without power.
 	Farewell
+	// Play is a picture an app has drawn (see internal/play).
+	Play
 )
 
 // Model is everything a picture shows, worded already.
@@ -54,6 +57,12 @@ type Model struct {
 	// Footer is what is worth saying in small print, the most important
 	// first; as many as fit are shown.
 	Footer []string
+
+	// Picture is the picture of the Play screen, and Scene the name of
+	// what it shows: another scene is worth a full refresh, another
+	// picture of the same one is not.
+	Picture *image.Gray
+	Scene   string
 
 	// The other screens: Title is the big word, Lines the sentences
 	// under it, in body size, and Note one in small print, which is
@@ -119,6 +128,9 @@ type Join struct {
 // detail under the source, the small print) is numbers and changes
 // often; the time is not a change at all, only stamped on the picture.
 func (m *Model) Significant() string {
+	if m.Screen == Play {
+		return "play|" + m.Scene
+	}
 	code, notice, vpn := "", "", ""
 	if m.Join != nil {
 		code = m.Join.Code

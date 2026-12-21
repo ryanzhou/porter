@@ -23,6 +23,7 @@ import (
 	"github.com/ryanzhou/porter/daemon/internal/fw"
 	"github.com/ryanzhou/porter/daemon/internal/netctl"
 	"github.com/ryanzhou/porter/daemon/internal/netx"
+	"github.com/ryanzhou/porter/daemon/internal/play"
 	"github.com/ryanzhou/porter/daemon/internal/proto"
 	"github.com/ryanzhou/porter/daemon/internal/sched"
 	"github.com/ryanzhou/porter/daemon/internal/shape"
@@ -436,6 +437,9 @@ type Status struct {
 	// Display is the status display on the router: present false and
 	// nothing else while none is connected.
 	Display display.Status `json:"display"`
+	// App is the app that runs on the display; its id is empty while
+	// none does.
+	App play.Status `json:"app"`
 }
 
 // GeoIPStatus says whether country rules and country display can work.
@@ -512,6 +516,7 @@ func (c *Core) status() Status {
 	st.Adblock = c.ads.Status()
 	if c.disp != nil {
 		st.Display = c.disp.Status()
+		st.App = c.apps.Status()
 	}
 	st.Inbound = c.inboundStatus(cfg, c.active(states))
 	if a := c.active(states); a != nil {
@@ -1410,6 +1415,27 @@ func (c *Core) dispatch(sess *apiSession, req *proto.Request) (any, *proto.Error
 			png = c.disp.Preview()
 		}
 		return map[string]string{"png": base64.StdEncoding.EncodeToString(png)}, nil
+
+	case "apps.list":
+		// What the router has to play on the display.
+		return map[string]any{"apps": play.List()}, nil
+
+	case "apps.start":
+		p, perr := decode[struct {
+			ID string `json:"id"`
+		}](req)
+		if perr != nil {
+			return nil, perr
+		}
+		if perr := c.startApp(p.ID); perr != nil {
+			return nil, perr
+		}
+		return c.apps.Status(), nil
+
+	case "apps.stop":
+		c.apps.Stop()
+		c.Kick()
+		return nil, nil
 
 	case "system.factory_reset":
 		// Wipes all settings, pairings and the router's identity. Done on

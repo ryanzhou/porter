@@ -26,7 +26,7 @@ func Fingerprint(p *Plan) string { return render(p, false) }
 // it would stall every one of them.
 func ClassKey(p *Plan) string {
 	q := *p
-	q.WANIfs, q.SSH, q.Control, q.Intercept, q.Learned, q.MDNS = nil, false, false, false, nil, nil
+	q.WANIfs, q.SSH, q.Control, q.Play, q.Intercept, q.Learned, q.MDNS = nil, false, false, false, false, nil, nil
 	// Nor does a delegated prefix arriving or changing: the connections
 	// there are go on as they were set up, and nothing was under way to
 	// addresses that did not exist.
@@ -337,6 +337,16 @@ func render(p *Plan, full bool) string {
 		// rule lets anything in from there but replies, DHCP and the
 		// WireGuard server's own port.
 		w("\t\tiifname { %s } tcp dport %d accept", strings.Join(quoteAll(sorted(control)), ", "), proto.ControlPort)
+	}
+	if p.Play {
+		// The page of the app on the display. From isolated networks as
+		// well: a child's tablet is as likely as not on one, and the page
+		// can do nothing but play.
+		var bridges []string
+		for _, l := range p.LANs {
+			bridges = append(bridges, l.If)
+		}
+		w("\t\tiifname { %s } tcp dport %d accept", strings.Join(quoteAll(sorted(bridges)), ", "), PlayPort)
 	}
 	if len(p.MDNS) > 0 {
 		// Multicast DNS, to be repeated on the other networks it is

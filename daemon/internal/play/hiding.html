@@ -1,0 +1,96 @@
+<style>
+#stage { display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; }
+#stars { font-size: 34px; letter-spacing: 6px; line-height: 1; color: #e5a712; height: 34px; }
+#stars i { font-style: normal; color: #dccfae; }
+#grid { flex: 1; min-height: 0; width: 100%; max-width: 900px; display: grid; gap: 12px; grid-template: 1fr 1fr / 1fr 1fr; }
+.card { border-radius: 28px; min-height: 0; min-width: 0; display: grid; place-items: center; padding: 10px; box-shadow: 0 5px 0 rgba(0,0,0,.14); transition: transform .12s, opacity .3s; }
+.card:active { transform: translateY(4px) scale(.98); }
+.card img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; pointer-events: none; }
+.card:nth-child(1) { background: #ffd26e; } .card:nth-child(2) { background: #8fd6e8; }
+.card:nth-child(3) { background: #f7a8b8; } .card:nth-child(4) { background: #aedd8e; }
+.card.no { opacity: .22; box-shadow: none; animation: shake .4s; }
+@keyframes shake { 25% { transform: translateX(-9px) } 50% { transform: translateX(9px) } 75% { transform: translateX(-6px) } }
+.big { width: 100%; max-width: 900px; border-radius: 28px; background: #16798a; color: #fff; font-size: 44px; line-height: 1; padding: 20px; box-shadow: 0 5px 0 #0d5461; transition: opacity .25s; }
+.big:active { transform: translateY(4px); }
+.busy .card, .busy .big { pointer-events: none; }
+.busy .big { opacity: .45; }
+#go { width: min(56vw, 46vh); height: min(56vw, 46vh); border-radius: 50%; font-size: min(26vw, 21vh); padding: 0 0 0 .14em; animation: beat 1.6s infinite; }
+@keyframes beat { 50% { transform: scale(1.06) } }
+#hero { width: min(80vw, 52vh); aspect-ratio: 1; animation: pop .5s; pointer-events: none; mix-blend-mode: multiply; }
+@keyframes pop { from { transform: scale(.2) rotate(-14deg) } 70% { transform: scale(1.12) } }
+#name { font-size: 46px; text-transform: capitalize; }
+#party { display: flex; flex-wrap: wrap; justify-content: center; }
+#party img { width: min(30vw, 24vh); mix-blend-mode: multiply; animation: hop .8s infinite alternate; }
+#party img:nth-child(even) { animation-delay: -.4s; }
+@keyframes hop { to { transform: translateY(-16px) } }
+@media (orientation: landscape) and (max-height: 520px) { #grid { grid-template: 1fr / repeat(4, 1fr); } }
+</style>
+<script>
+"use strict";
+let shown = "", state = null;
+const stage = $("#stage");
+// The names are said aloud, for somebody who cannot read them yet.
+function say(text) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en"; u.rate = .9; u.pitch = 1.2;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const a = (n) => (/^[aeiou]/.test(n) ? "an " : "a ") + n;
+const pic = (n) => '<img src="/files/' + n + '.png" alt="' + n + '">';
+// The display takes a moment to change. Until it has, there is nothing
+// new to look at, and an eager finger is kept from running ahead.
+let resting = 0;
+function rest(ms) {
+  clearTimeout(resting);
+  stage.classList.add("busy");
+  resting = setTimeout(() => stage.classList.remove("busy"), ms);
+}
+async function act(m, ms) {
+  if (stage.classList.contains("busy")) return;
+  rest(ms);
+  const s = await move(Object.assign({ round: state.round }, m));
+  if (s) show(s, true); else stage.classList.remove("busy");
+}
+function show(s, mine) {
+  const key = JSON.stringify([s.phase, s.round]);
+  const before = state;
+  state = s;
+  if (key !== shown) {
+    shown = key;
+    draw(s, mine);
+  }
+  if (s.phase === "hide") {
+    for (const n of s.wrong) {
+      const c = $('[data-a="' + n + '"]');
+      if (c && !c.classList.contains("no")) { c.classList.add("no"); c.disabled = true; if (before && mine) say("Not the " + n + "! Look again."); }
+    }
+    const p = $("#peek");
+    if (p) p.style.visibility = s.peek ? "visible" : "hidden";
+  }
+}
+const starRow = (s) => '<div id="stars" aria-label="' + s.found.length + ' of ' + s.total + ' found">' + "★".repeat(s.found.length) + "<i>" + "★".repeat(s.total - s.found.length) + "</i></div>";
+function draw(s, mine) {
+  if (s.phase === "start") {
+    stage.innerHTML = '<button class="big" id="go" aria-label="Play">▶</button>';
+    $("#go").onclick = () => { say("Who's hiding?"); act({ do: "next" }, 3000); };
+  } else if (s.phase === "hide") {
+    stage.innerHTML = starRow(s) + '<div id="grid">' + s.choices.map((n) => '<button class="card" data-a="' + n + '" aria-label="' + n + '">' + pic(n) + "</button>").join("") + '</div><button class="big" id="peek" aria-label="Show more">👀</button>';
+    for (const c of document.querySelectorAll(".card")) c.onclick = () => act({ do: "guess", animal: c.dataset.a }, 1500);
+    $("#peek").onclick = () => act({ do: "peek" }, 1500);
+  } else if (s.phase === "found") {
+    stage.innerHTML = starRow(s) + '<div id="hero"></div><div id="name">' + s.animal + '</div><button class="big" id="next" aria-label="Next">▶</button>';
+    $("#hero").outerHTML = pic(s.animal).replace("<img", '<img id="hero"');
+    $("#next").onclick = () => { say(s.found.length < s.total ? "Who's hiding now?" : "You found them all!"); act({ do: "next" }, 3000); };
+    rest(3000);
+    if (mine) say("Yes! It's " + a(s.animal) + "!");
+  } else {
+    stage.innerHTML = '<div id="party">' + s.found.map(pic).join("") + '</div><button class="big" id="again" aria-label="Play again">▶</button>';
+    $("#again").onclick = () => { say("Who's hiding?"); act({ do: "next" }, 3000); };
+    rest(3000);
+  }
+}
+watch(900, (s) => { if (!stage.classList.contains("busy") || !state) show(s, false); });
+</script>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>{{name}}</title>
+<style>
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  font-family: ui-rounded, system-ui, -apple-system, sans-serif; font-weight: 700; color: #1d2b32;
+  background: #fdf3df; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 4px solid #16798a; outline-offset: 3px; }
+#stage { height: 100%; }
+#over { position: fixed; inset: 0; background: #22343c; color: #fff; display: none; place-content: center; text-align: center; padding: 32px; font-size: 22px; line-height: 1.4; }
+#over.on { display: grid; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="over" role="status">The display is showing something else now.<br>Start this again in the Porter app.</div>
+<script>
+"use strict";
+const $ = (q, e = document) => e.querySelector(q);
+let misses = 0;
+async function ask(path, opts) {
+  try {
+    const r = await fetch(path, Object.assign({ cache: "no-store" }, opts));
+    if (r.status === 410) { misses = 9; throw new Error("ended"); }
+    if (!r.ok) throw new Error("refused");
+    misses = 0;
+    $("#over").classList.remove("on");
+    return await r.json();
+  } catch (e) {
+    // One lost question is a walk past a wall; several are the end.
+    if (++misses >= 5) $("#over").classList.add("on");
+    return null;
+  }
+}
+const move = (m) => ask("/move", { method: "POST", headers: { "X-Porter-Play": "1", "Content-Type": "application/json" }, body: JSON.stringify(m) });
+// watch asks for the state again and again while the page is in front.
+function watch(every, seen) {
+  const go = async () => {
+    if (!document.hidden) { const s = await ask("/state"); if (s) seen(s); }
+    setTimeout(go, every);
+  };
+  go();
+}
+</script>
+<!--PART-->
+</body>
+</html>

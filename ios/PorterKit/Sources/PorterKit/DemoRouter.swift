@@ -14,6 +14,7 @@ public enum DemoRouter {
     private final class State {
         private let lock = NSLock()
         private var config: RouterConfig
+        private var app = RunningApp(id: "")
 
         init() {
             // The sample configuration is known to decode (see DemoTests).
@@ -46,7 +47,7 @@ public enum DemoRouter {
             case "hello":
                 return Data(#"{"name":"Porter","id":"3fa9c210","version":"v1.0.0","paired":true,"claimed":true,"pairing":false,"ready":true,"control":\#(DemoRouter.control(config))}"#.utf8)
             case "status.get":
-                return Data(DemoRouter.status(now: now, rev: config.rev, name: config.system.name, control: DemoRouter.control(config), inbound: DemoRouter.inbound(config, now: now), shaping: DemoRouter.shaping(config), data: try DemoRouter.data(config, now: now), groups: try DemoRouter.groups(config, now: now)).utf8)
+                return Data(DemoRouter.status(now: now, rev: config.rev, name: config.system.name, control: DemoRouter.control(config), inbound: DemoRouter.inbound(config, now: now), shaping: DemoRouter.shaping(config), data: try DemoRouter.data(config, now: now), groups: try DemoRouter.groups(config, now: now), app: String(decoding: try RouterConnection.makeEncoder().encode(app), as: UTF8.self)).utf8)
             case "devices.list":
                 return try RouterConnection.makeEncoder().encode(try DemoRouter.devices(config, now: now))
             case "device.set":
@@ -158,6 +159,20 @@ public enum DemoRouter {
                 return Data(#"{"adjusted":false}"#.utf8)
             case "display.preview":
                 return try RouterConnection.makeEncoder().encode(DisplayPreview(png: DemoRouter.displayPreview))
+            case "apps.list":
+                return try RouterConnection.makeEncoder().encode(RouterApps(apps: DemoRouter.apps))
+            case "apps.start":
+                struct Params: Decodable { let id: String }
+                let id = try RouterConnection.makeDecoder().decode(Params.self, from: params).id
+                guard DemoRouter.apps.contains(where: { $0.id == id }) else {
+                    throw RouterError(code: "not_found", msg: "The router does not have this app.")
+                }
+                // There is no router whose page could be opened.
+                app = RunningApp(id: id)
+                return try RouterConnection.makeEncoder().encode(app)
+            case "apps.stop":
+                app = RunningApp(id: "")
+                return Data("{}".utf8)
             default:
                 return Data("{}".utf8)
             }
@@ -427,7 +442,7 @@ public enum DemoRouter {
         return String(decoding: try RouterConnection.makeEncoder().encode(out), as: UTF8.self)
     }
 
-    static func status(now: Int64, rev: UInt64, name: String, control: String, inbound: String, shaping: String, data: String, groups: String) -> String {
+    static func status(now: Int64, rev: UInt64, name: String, control: String, inbound: String, shaping: String, data: String, groups: String, app: String = "{\"id\":\"\"}") -> String {
         let safeName = name.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "'")
         return """
         {"name":"\(safeName)","id":"3fa9c210","version":"v1.0.0","time":\(now),"uptime":93784,"temp":51.3,"ready":true,"rev":\(rev),"pairing":false,
@@ -452,6 +467,7 @@ public enum DemoRouter {
          "data":\(data),
          \(groups),
          "display":{"present":true,"model":"Waveshare Pico-ePaper-3.7","refreshed":\(now - 140)},
+         "app":\(app),
          "geoip":{"available":true,"date":"2026-11"},
          "adblock":{"enabled":true,"domains":78215,"blocked":1284,
                     "lists":[{"url":"https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts","domains":78215,"updated":\(now - 21_600)}]}}

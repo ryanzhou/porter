@@ -1,0 +1,72 @@
+<style>
+#stage { display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; }
+canvas { width: min(100%, calc((100vh - 130px) * 480 / 280)); aspect-ratio: 480 / 280; background: #fff; border-radius: 14px; box-shadow: 0 0 0 5px #22343c; touch-action: none; image-rendering: auto; }
+#tools { display: flex; gap: 12px; justify-content: center; }
+#tools button { width: 74px; height: 74px; border-radius: 22px; background: #fff; display: grid; place-items: center; box-shadow: 0 4px 0 rgba(0,0,0,.14); font-size: 34px; }
+#tools button[aria-pressed=true] { background: #ffd26e; box-shadow: 0 0 0 5px #e5a712; }
+#tools b { background: #111; border-radius: 50%; }
+#new { margin-left: 14px; }
+@media (max-width: 400px) { #tools button { width: 62px; height: 62px; } }
+</style>
+<script>
+"use strict";
+$("#stage").innerHTML = '<canvas width="480" height="280" aria-label="The sheet"></canvas><div id="tools">' +
+  '<button data-w="5" aria-label="Thin pen"><b style="width:10px;height:10px"></b></button>' +
+  '<button data-w="14" aria-label="Thick pen"><b style="width:28px;height:28px"></b></button>' +
+  '<button data-w="34" data-rub="1" aria-label="Rubber">🧽</button>' +
+  '<button id="new" aria-label="New sheet">🗑️</button></div>';
+const canvas = $("canvas"), g = canvas.getContext("2d");
+g.lineCap = g.lineJoin = "round";
+g.fillStyle = "#fff"; g.fillRect(0, 0, 480, 280);
+let tool = { width: 5, rub: false }, version = -1, busy = 0;
+const pens = document.querySelectorAll("[data-w]");
+function pick(b) {
+  tool = { width: +b.dataset.w, rub: !!b.dataset.rub };
+  for (const p of pens) p.setAttribute("aria-pressed", p === b);
+}
+for (const p of pens) p.onclick = () => pick(p);
+pick(pens[0]);
+const strokes = new Map();
+const at = (e) => { const r = canvas.getBoundingClientRect(); return [Math.min(Math.max((e.clientX - r.left) * 480 / r.width, 0), 480), Math.min(Math.max((e.clientY - r.top) * 280 / r.height, 0), 280)].map((v) => Math.round(v * 10) / 10); };
+function ink(t, p, q) {
+  g.strokeStyle = t.rub ? "#fff" : "#111"; g.lineWidth = t.width;
+  g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0] + .01, q[1]); g.stroke();
+}
+// Strokes go to the router one after the other, so that they arrive in
+// the order they were drawn.
+let queue = Promise.resolve();
+function post(m) {
+  busy++;
+  queue = queue.then(() => move(m)).then((s) => {
+    busy--;
+    // More than one step on: somebody else drew too, and the sheet has to
+    // be fetched.
+    if (s) version = s.version === version + 1 ? s.version : -1;
+  });
+}
+function flush(s) { if (s.points.length) post({ do: "stroke", points: s.points, width: s.tool.width, rub: s.tool.rub }); }
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  const p = at(e), s = { tool, points: [p] };
+  strokes.set(e.pointerId, s); ink(tool, p, p);
+};
+canvas.onpointermove = (e) => {
+  const s = strokes.get(e.pointerId);
+  if (!s) return;
+  for (const c of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) {
+    const p = at(c), q = s.points[s.points.length - 1];
+    if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5) continue;
+    ink(s.tool, q, p); s.points.push(p);
+    if (s.points.length >= 300) { flush(s); s.points = [p]; }
+  }
+};
+canvas.onpointerup = canvas.onpointercancel = (e) => { const s = strokes.get(e.pointerId); if (s) { strokes.delete(e.pointerId); flush(s); } };
+$("#new").onclick = () => { g.fillStyle = "#fff"; g.fillRect(0, 0, 480, 280); post({ do: "new" }); };
+// Somebody else drew: fetch the sheet, unless a finger is on this one.
+watch(1000, (s) => {
+  if (s.version === version || busy || strokes.size) return;
+  const img = new Image();
+  img.onload = () => { if (!busy && !strokes.size) { g.drawImage(img, 0, 0); version = s.version; } };
+  img.src = "/files/sheet.png?" + s.version;
+});
+</script>

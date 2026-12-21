@@ -21,6 +21,10 @@ const (
 // leave faint traces of the pictures before, so after a number of them,
 // or after a while, the next refresh is a full one, and the panel is
 // refreshed fully once a day whatever happens.
+//
+// While somebody is playing (see Live) the panel answers every move at
+// once instead: for the minutes that takes, waiting would be the greater
+// evil.
 type Policy struct {
 	// Settle is how long a change that matters has to stay before it is
 	// shown, and MaxWait how long it waits at most while things keep
@@ -33,6 +37,8 @@ type Policy struct {
 	MaxFast int
 	FullAge time.Duration
 	Daily   time.Duration
+	// LiveFast is MaxFast while somebody is playing.
+	LiveFast int
 
 	shown    bool
 	shownKey string
@@ -49,7 +55,7 @@ type Policy struct {
 // NewPolicy returns the policy the router uses.
 func NewPolicy() *Policy {
 	return &Policy{Settle: 3 * time.Second, MaxWait: 20 * time.Second, FastGap: time.Minute,
-		MaxFast: 10, FullAge: 30 * time.Minute, Daily: 24 * time.Hour}
+		MaxFast: 10, FullAge: 30 * time.Minute, Daily: 24 * time.Hour, LiveFast: 20}
 }
 
 // Decide says what to do now, given whether the picture differs from
@@ -87,6 +93,20 @@ func (p *Policy) Decide(now time.Time, changed bool, key string) (Action, time.T
 		return None, next
 	}
 	if p.fasts >= p.MaxFast || now.Sub(p.lastFull) >= p.FullAge {
+		return Full, time.Time{}
+	}
+	return Fast, time.Time{}
+}
+
+// Live is Decide while an app has the display: another scene is a full
+// refresh, any other change a fast one, and neither waits.
+func (p *Policy) Live(now time.Time, changed bool, key string) (Action, time.Time) {
+	switch {
+	case !p.shown || (changed && key != p.shownKey):
+		return Full, time.Time{}
+	case !changed:
+		return None, p.lastFull.Add(p.Daily)
+	case p.fasts >= p.LiveFast:
 		return Full, time.Time{}
 	}
 	return Fast, time.Time{}

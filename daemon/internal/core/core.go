@@ -35,6 +35,7 @@ import (
 	"github.com/ryanzhou/porter/daemon/internal/mpquic"
 	"github.com/ryanzhou/porter/daemon/internal/netctl"
 	"github.com/ryanzhou/porter/daemon/internal/netx"
+	"github.com/ryanzhou/porter/daemon/internal/play"
 	"github.com/ryanzhou/porter/daemon/internal/proto"
 	"github.com/ryanzhou/porter/daemon/internal/sched"
 	"github.com/ryanzhou/porter/daemon/internal/shape"
@@ -151,6 +152,8 @@ type Core struct {
 	// disp is the status display, which runs on its own and is handed
 	// the status as a picture to show (see display.go).
 	disp *display.Manager
+	// apps runs the app that has the display, if one does (see play.go).
+	apps *play.Host
 
 	geo *geoip.DB
 	ads *adblock.Manager
@@ -357,6 +360,7 @@ func New(opt Options) (*Core, error) {
 	c.ddns = &ddns.Manager{Log: c.log, OnChange: c.Kick}
 	c.reachNow = make(chan struct{}, 1)
 	c.disp = display.NewManager(c.log, c.Kick)
+	c.apps = c.newPlay()
 	c.vpn = &vpn.Manager{Log: c.log, OnChange: c.Kick, UserspaceImpl: opt.WGUserspace, Resolve: c.resolveDirect}
 	c.vpn.Carrying = func(id string) (bool, string) {
 		if paths, running := c.mpq.Health(id); !running || paths == 0 {
@@ -494,6 +498,7 @@ func (c *Core) Run(ctx context.Context) error {
 
 func (c *Core) shutdown() {
 	c.log.Info("shutting down")
+	c.apps.Stop()
 	if !c.resetting {
 		// After a factory reset nothing is written back.
 		system.SaveClock(filepath.Join(c.opt.DataDir, "clock"))
@@ -1235,7 +1240,7 @@ func (c *Core) reconcile() {
 	}
 	plan := fw.BuildPlan(&running, fw.Runtime{
 		WANIfs: wanIfs, Delegated: delegated, WANMTU: wanMTU, Global: global, Addrs6: forwardAddrs6(cfg, devList), Sources: src.fw,
-		Held: cutOff, PortalDevs: portalDevs, Geo: c.geo.Ranges, GeoVersion: c.geo.Version(),
+		Held: cutOff, PortalDevs: portalDevs, Play: c.apps.Status().ID != "", Geo: c.geo.Ranges, GeoVersion: c.geo.Version(),
 	})
 	c.forwards = plan.Forwards
 	flush := false

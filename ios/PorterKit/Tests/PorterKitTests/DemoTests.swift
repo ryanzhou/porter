@@ -54,6 +54,27 @@ final class DemoTests: XCTestCase {
         // The width and height in the header: 480 × 280.
         XCTAssertEqual(Array(png[16..<24]), [0, 0, 0x01, 0xE0, 0, 0, 0x01, 0x18])
 
+        // The games on the display: a gallery with pictures, and one at a
+        // time runs.
+        XCTAssertEqual(status.app?.id, "")
+        let apps = try await router.apps()
+        XCTAssertFalse(apps.isEmpty)
+        for app in apps {
+            XCTAssertEqual(Array(try XCTUnwrap(app.iconData).prefix(4)), [0x89, 0x50, 0x4E, 0x47])
+        }
+        try await router.startApp(id: apps[0].id)
+        let playing = try await router.status()
+        XCTAssertEqual(playing.app?.id, apps[0].id)
+        try await router.stopApp()
+        let stopped = try await router.status()
+        XCTAssertEqual(stopped.app?.id, "")
+        do {
+            try await router.startApp(id: "chess")
+            XCTFail("started an app there is none of")
+        } catch let error as RouterError {
+            XCTAssertEqual(error.code, "not_found")
+        }
+
         // A wired source that signs in to its provider under a VLAN ID,
         // at home; on the road its cable is out.
         let wired = try XCTUnwrap(status.wan.first)

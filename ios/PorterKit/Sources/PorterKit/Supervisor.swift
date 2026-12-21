@@ -318,7 +318,7 @@ public actor ConnectionSupervisor: RouterAPI {
         "hello", "ping", "status.get", "config.get", "config.check", "events.list", "radios.list", "wifi.scan",
         "devices.list", "device.queries", "stats.get", "stats.top", "flows.list", "speedtest.history",
         "pairing.list", "firmware.check", "firmware.status", "system.logs", "system.set_time",
-        "vpn.parse", "vpn.genkey", "vpn.pubkey",
+        "vpn.parse", "vpn.genkey", "vpn.pubkey", "display.preview", "apps.list",
     ]
 
     public func call<P: Encodable, R: Decodable>(_ method: String, _ params: P) async throws -> R {

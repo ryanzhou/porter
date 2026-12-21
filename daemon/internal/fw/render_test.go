@@ -177,6 +177,16 @@ func TestRender(t *testing.T) {
 	if ClassKey(&alt) != ClassKey(p) || Fingerprint(&alt) == Fingerprint(p) {
 		t.Error("ClassKey follows changes that reroute nothing")
 	}
+	// Nor is an app on the display, whose page is open to the router's own
+	// networks, isolated ones included, and only while it runs.
+	alt = *p
+	alt.Play = true
+	if ClassKey(&alt) != ClassKey(p) {
+		t.Error("ClassKey follows an app on the display")
+	}
+	if rule := "tcp dport 80 accept"; strings.Contains(out, rule) || !strings.Contains(Render(&alt), `iifname { "br-guest", "br-iot", "br-lan" } `+rule) {
+		t.Errorf("the page of an app on the display is open at the wrong time or to the wrong networks:\n%s", Render(&alt))
+	}
 	// Nor is where multicast DNS is listened to. Nothing but that one
 	// port is opened for it, and only to what is sent to its groups.
 	alt = *p

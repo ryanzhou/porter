@@ -465,6 +465,10 @@ display    {present model? refreshed? error?}
            Pico-ePaper-3.7"); refreshed: when its picture last changed
            (unix time; a change of it alone causes no status event);
            error: why the last picture could not be drawn, for people.
+app        {id url?}
+           the game or app that runs on the display (see apps.start);
+           id is empty while none does. url: its page, on the router's
+           own networks.
 ```
 
 A device that is held is treated in every respect as one with `paused`
@@ -593,6 +597,9 @@ that has a port forwarded to it.
 | `system.factory_reset` | – | `{}` – erases settings, pairings and the router's key |
 | `display.refresh` | – | `{}` – a full refresh of the status display now, which clears traces of earlier pictures; error `not_found` while none is connected |
 | `display.preview` | – | `{png}` – the picture on the display (or what it would be with none) as a black and white PNG of 480 × 280, base64: a few kilobytes |
+| `apps.list` | – | `{apps: [{id name about icon}]}` – the games and apps the router has for the display; `icon` is a square black and white PNG, base64. The app shows what it is sent, so a router can gain apps without it |
+| `apps.start` | `{id}` | `{id, url}` – start one on the display, ending the one that runs; error `not_found` for one there is none of, or while no display is connected |
+| `apps.stop` | – | `{}` – end it; the display shows the status again. It also ends by itself when nobody has played for ten minutes |
 | `updates.check` | – | `{}` – look for newer block lists and a newer country database now, also while the uplink in use has a data limit, when the router does not look by itself |
 
 Before the router turns off or restarts on request (`system.poweroff`,

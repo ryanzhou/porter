@@ -29,6 +29,9 @@ func Render(m *Model, now time.Time) *image.Gray {
 }
 
 func render(m *Model, now time.Time) *canvas {
+	if m.Screen == Play && m.Picture != nil {
+		return &canvas{img: m.Picture}
+	}
 	drawMu.Lock()
 	defer drawMu.Unlock()
 	c := newCanvas(W, H)

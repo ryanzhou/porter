@@ -667,6 +667,29 @@ every subsystem against it and against what the network is doing.
   the same code: `PORTER_DEMO_PREVIEW=1 go test ./internal/display -run
   TestDemoPreview` writes it again, and the test fails while it is out
   of date.
+- **Games and apps on the display** (`internal/play`). The router has
+  nothing to press, so an app is played on a web page it serves on port
+  80 of its own networks. `play.Host` runs one at a time: it listens
+  only while an app runs, and only then does the firewall let the port
+  in (`Plan.Play`), from networks that are kept apart too, since a
+  child's tablet is as likely as not on one. The page needs no pairing.
+  It can make moves in the app that runs and nothing else; a move has to
+  carry a header that a page from another site cannot send, and is
+  limited in size.
+  An app is a `session`: a page, a state the page asks for about once a
+  second (so that several devices follow the same game), moves, and
+  pictures. It draws whole pictures and hands them to
+  `display.Manager.Play` with the name of a scene. While one is shown
+  the refresh policy is `Policy.Live`: another scene is a full refresh,
+  any other change a fast one, without waiting; of pictures that come
+  faster than the panel shows them, the last counts. Pairing and an
+  update still take the display. This wears the panel more than the
+  status does, which is why an app nobody plays ends after ten minutes.
+  To add one, write its `session` and add it to `apps` in `play.go`: the
+  gallery in the Porter app shows whatever `apps.list` returns. Then
+  `PORTER_DEMO_APPS=1 go test ./internal/play -run TestDemoApps` writes
+  the demo mode's gallery (`DemoApps.swift`) again. The animals are
+  shapes in `display/animals.go`, for the display and the page alike.
 
 ## The image
 
@@ -933,7 +956,7 @@ project file.
 sample router and never touches Bluetooth. `-demoScreen <name>` opens one
 screen directly: a tab name (`overview`, `internet`, `devices`, `vpn`,
 `settings`) or `traffic`, `flows`, `speedtest`, `device`, `adblock`,
-`networks`, `outside`, `smoothing`, `datalimit`, `display`, `group`, `software`, `setup`, `connect`, `share`. The *iOS* workflow
+`networks`, `outside`, `smoothing`, `datalimit`, `display`, `apps`, `group`, `software`, `setup`, `connect`, `share`. The *iOS* workflow
 uses this to publish screenshots as an artifact.
 
 **Two ways of changing things.** Most controls apply at once: the app

@@ -1,0 +1,268 @@
+package play
+
+import (
+	"bytes"
+	"encoding/json"
+	"image"
+	"io"
+	"log/slog"
+	"math/rand/v2"
+	"net"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ryanzhou/porter/daemon/internal/display"
+)
+
+// screenRec remembers what was put on the display.
+type screenRec struct {
+	mu     sync.Mutex
+	scenes []string
+	last   *image.Gray
+}
+
+func (s *screenRec) show(p *image.Gray, scene string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.scenes, s.last = append(s.scenes, scene), p
+}
+
+func (s *screenRec) scene() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.scenes[len(s.scenes)-1]
+}
+
+func do(t *testing.T, s session, m map[string]any) {
+	t.Helper()
+	b, _ := json.Marshal(m)
+	if err := s.move(b); err != nil {
+		t.Fatalf("%s: %v", b, err)
+	}
+}
+
+// Many games, played badly: every one can be won, nobody hides twice at
+// one party, and the answer is always among the choices and never told.
+func TestHidingIsAlwaysWon(t *testing.T) {
+	for seed := uint64(0); seed < 30; seed++ {
+		rec := &screenRec{}
+		g := newHiding(rec.show, rand.New(rand.NewPCG(seed, 1)))
+		g.paint = func(display.Hiding) *image.Gray { return nil }
+		do(t, g, map[string]any{"do": "next", "round": 0})
+		for party := 0; party < 4; party++ {
+			for n := 0; n < perParty; n++ {
+				st := g.state().(hidingState)
+				if st.Phase != "hide" || st.Animal != "" || len(st.Choices) != choices || !slices.Contains(st.Choices, g.animal) || !st.Peek || g.open != firstOpen {
+					t.Fatalf("seed %d: a new animal: %+v", seed, st)
+				}
+				scene, open := rec.scene(), g.open
+				for _, c := range st.Choices {
+					if c != g.animal {
+						do(t, g, map[string]any{"do": "guess", "animal": c, "round": st.Round})
+						if g.open <= open || g.phase != "hide" {
+							t.Fatal("a wrong guess takes no tiles away")
+						}
+						open = g.open
+					}
+				}
+				for i := 0; i < tiles; i++ {
+					do(t, g, map[string]any{"do": "peek", "round": st.Round})
+				}
+				if g.open != tiles || g.state().(hidingState).Peek || g.phase != "hide" || rec.scene() != scene {
+					t.Fatalf("all tiles off: %d, scene %q then %q", g.open, scene, rec.scene())
+				}
+				do(t, g, map[string]any{"do": "guess", "animal": g.animal, "round": st.Round})
+				if st = g.state().(hidingState); st.Phase != "found" || st.Animal != g.animal || rec.scene() == scene {
+					t.Fatalf("found: %+v", st)
+				}
+				do(t, g, map[string]any{"do": "next", "round": st.Round})
+			}
+			st := g.state().(hidingState)
+			if st.Phase != "party" || len(slices.Compact(slices.Sorted(slices.Values(st.Found)))) != perParty {
+				t.Fatalf("seed %d: party: %+v", seed, st)
+			}
+			do(t, g, map[string]any{"do": "next", "round": st.Round})
+		}
+	}
+}
+
+func TestHidingMovesThatDoNotCount(t *testing.T) {
+	rec := &screenRec{}
+	g := newHiding(rec.show, rand.New(rand.NewPCG(1, 1)))
+	do(t, g, map[string]any{"do": "next", "round": 0})
+	animal, n := g.animal, len(rec.scenes)
+	// A tap meant for the animal before.
+	do(t, g, map[string]any{"do": "guess", "animal": animal, "round": 0})
+	// Next, before this one is found.
+	do(t, g, map[string]any{"do": "next", "round": 1})
+	if g.phase != "hide" || g.animal != animal || len(rec.scenes) != n {
+		t.Errorf("%s %s, %d pictures", g.phase, g.animal, len(rec.scenes)-n)
+	}
+	for _, bad := range []string{``, `[]`, `{"do":"win","round":1}`, `{"do":"guess","animal":"dragon","round":1}`} {
+		if g.move([]byte(bad)) == nil {
+			t.Errorf("%q was taken for a move", bad)
+		}
+	}
+	// Every animal has something to show first.
+	for _, a := range display.Animals {
+		telling := 0
+		for _, yes := range tellingTiles(a) {
+			telling += b2i(yes)
+		}
+		if telling < 6 {
+			t.Errorf("%s: only %d tiles give anything away", a, telling)
+		}
+	}
+}
+
+func TestDrawing(t *testing.T) {
+	rec := &screenRec{}
+	b := drawing.start(rec.show)
+	do(t, b, map[string]any{"do": "stroke", "points": [][2]float64{{10, 10}, {200, 100}}, "width": 5})
+	first := rec.last
+	if first.GrayAt(105, 55).Y != 0 || first.GrayAt(105, 90).Y != 0xFF {
+		t.Error("the line is not where it was drawn")
+	}
+	do(t, b, map[string]any{"do": "stroke", "points": [][2]float64{{105, 55}}, "width": 34, "rub": true})
+	if rec.last.GrayAt(105, 55).Y != 0xFF || first.GrayAt(105, 55).Y != 0 {
+		t.Error("not rubbed out, or a picture already on the display was changed")
+	}
+	scene := rec.scene()
+	do(t, b, map[string]any{"do": "new"})
+	if rec.scene() == scene {
+		t.Error("a new sheet is the same scene")
+	}
+	many := make([][2]float64, maxPoints+1)
+	for _, bad := range []map[string]any{
+		{"do": "stroke", "width": 5}, {"do": "stroke", "points": many, "width": 5},
+		{"do": "stroke", "points": [][2]float64{{1e9, 0}}, "width": 5}, {"do": "stroke", "points": [][2]float64{{1, 1}}, "width": 1e9}, {"do": "x"},
+	} {
+		j, _ := json.Marshal(bad)
+		if b.move(j) == nil {
+			t.Errorf("%.80s was taken for a move", j)
+		}
+	}
+}
+
+func testHost(rec *screenRec) *Host {
+	return &Host{Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Show: rec.show, Alive: func() bool { return true }, Idle: time.Hour}
+}
+
+func freeAddr(t *testing.T) string {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().String()
+}
+
+func TestHost(t *testing.T) {
+	rec := &screenRec{}
+	h := testHost(rec)
+	addr := freeAddr(t)
+	url := "http://" + addr
+	if err := h.Start("chess", addr, url); err != ErrUnknown {
+		t.Errorf("an app there is none of: %v", err)
+	}
+	if err := h.Start("hiding", addr, url); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.Status(); st.ID != "hiding" || st.URL != url || rec.scene() != "invite hiding" {
+		t.Errorf("%+v, %q", st, rec.scene())
+	}
+	get := func(path string) (int, string, string) {
+		r, err := http.Get(url + path)
+		if err != nil {
+			return 0, "", ""
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(r.Body)
+		return r.StatusCode, r.Header.Get("Content-Type"), string(b)
+	}
+	if code, kind, body := get("/"); code != 200 || !strings.HasPrefix(kind, "text/html") || !strings.Contains(body, "speechSynthesis") || strings.Contains(body, "{{") || strings.Contains(body, "http") {
+		t.Errorf("the page: %d %s", code, kind)
+	}
+	if code, kind, _ := get("/files/owl.png"); code != 200 || kind != "image/png" {
+		t.Errorf("a picture: %d %s", code, kind)
+	}
+	for _, p := range []string{"/files/dragon.png", "/files/..%2fstate", "/etc/passwd", "/move"} {
+		if code, _, _ := get(p); code != 404 && code != 405 {
+			t.Errorf("%s: %d", p, code)
+		}
+	}
+	post := func(body string, header bool) int {
+		req, _ := http.NewRequest("POST", url+"/move", bytes.NewBufferString(body))
+		if header {
+			req.Header.Set(moveHeader, "1")
+		}
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0
+		}
+		r.Body.Close()
+		return r.StatusCode
+	}
+	if c := post(`{"do":"next","round":0}`, false); c != 403 {
+		t.Errorf("a move from another site's page: %d", c)
+	}
+	if c := post(`{"do":"next","round":0}`, true); c != 200 || !strings.HasPrefix(rec.scene(), "hiding hide") {
+		t.Errorf("a move: %d, %q", c, rec.scene())
+	}
+	if c := post(strings.Repeat(" ", 70<<10), true); c != 413 {
+		t.Errorf("a move that is too long: %d", c)
+	}
+	// Another app takes its place, on the same port; then none.
+	if err := h.Start("drawing", addr, url); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, body := get("/state"); !strings.Contains(body, "version") || h.Status().ID != "drawing" {
+		t.Errorf("the second app: %s", body)
+	}
+	h.Stop()
+	h.Stop()
+	if code, _, _ := get("/state"); code != 0 || h.Status().ID != "" || rec.last != nil {
+		t.Error("still there after it was ended")
+	}
+}
+
+func TestHostEndsByItself(t *testing.T) {
+	for name, set := range map[string]func(*Host){
+		"nobody plays":        func(h *Host) { h.Idle = 40 * time.Millisecond },
+		"the display is gone": func(h *Host) { h.Idle = time.Second; h.Alive = func() bool { return false } },
+	} {
+		rec := &screenRec{}
+		h := testHost(rec)
+		ended := make(chan struct{})
+		h.Ended = func() { close(ended) }
+		set(h)
+		if err := h.Start("drawing", freeAddr(t), "http://x/"); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-ended:
+			if h.Status().ID != "" || rec.last != nil {
+				t.Errorf("%s: the display was not given back", name)
+			}
+		case <-time.After(3 * time.Second):
+			t.Errorf("%s: goes on for ever", name)
+		}
+	}
+}
+
+func TestList(t *testing.T) {
+	size := 0
+	for _, a := range List() {
+		if a.ID == "" || a.Name == "" || a.About == "" || !bytes.HasPrefix(a.Icon, []byte("\x89PNG")) {
+			t.Errorf("%+v", a)
+		}
+		size += len(a.Icon)
+	}
+	if len(List()) != len(apps) || size > 20<<10 {
+		t.Errorf("%d apps, %d bytes of icons to send over Bluetooth", len(List()), size)
+	}
+}

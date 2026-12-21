@@ -42,6 +42,7 @@ private struct RouterSettingsSection: View {
             SettingsLink(symbol: "house.fill", title: "From outside", value: inboundSummary(model.config)) { InboundPage() }
             if model.status?.display?.present == true || model.isDemo {
                 SettingsLink(symbol: "display", title: "Display") { DisplayPage() }
+                SettingsLink(symbol: "gamecontroller.fill", title: "Games & apps") { AppsPage() }
             }
         }
         Section {
