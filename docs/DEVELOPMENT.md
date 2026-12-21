@@ -692,7 +692,9 @@ every subsystem against it and against what the network is doing.
   shapes in `display/animals.go`, for the display and the page alike.
   So are the monsters (`display/monsters.go`): every head, body and pair
   of legs has the same width where it is cut, which a test checks, so
-  that any three fit; for the page each is filled with a colour.
+  that any three fit; for the page each is filled with a colour. The
+  pets (`display/pets.go`) are the animals' faces with moods, on bodies
+  of their own.
 
 ## The image
 

@@ -643,6 +643,10 @@ opens the same page on your own phone.
 - **Silly monsters** is for the same age: tap a head, a body or legs to
   swap it, or the dice for a whole new monster. There are a thousand,
   and each has a silly name of its own, said aloud as well.
+- **Feed the pets** is for learning to count to ten. A pet thinks of a
+  number of carrots, bones or fish; tap them into its bowl, counted
+  aloud, and ring the bell. With too few it asks for the rest, with too
+  many it burps and asks again. The numbers grow with every meal.
 - **Drawing board** puts what a finger draws on the display.
 
 Several children can play together, each on a device of their own. The

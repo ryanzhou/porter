@@ -315,3 +315,106 @@ func TestMonsters(t *testing.T) {
 		}
 	}
 }
+
+func TestPets(t *testing.T) {
+	rec := &screenRec{}
+	g := pets.start(rec.show).(*petsGame)
+	painted := 0
+	g.paint = func(m display.Meal) *image.Gray { painted++; return nil }
+	st := func() petsState { return g.state().(petsState) }
+	act := func(what string) { t.Helper(); do(t, g, map[string]any{"do": what, "turn": st().Turn}) }
+	fill := func(n int) {
+		t.Helper()
+		before := painted
+		for range n {
+			act("add")
+		}
+		if painted != before {
+			t.Fatal("filling the bowl changes the display")
+		}
+	}
+
+	last, lastPet, most := 0, "", 0
+	for party := range 5 {
+		seen := map[string]bool{}
+		for range display.Pets {
+			act("next")
+			s := st()
+			if s.Phase != "hungry" || s.Want < 1 || s.Want > 10 || s.Want == last || s.Pet == lastPet || seen[s.Pet] || s.Bowl != 0 {
+				t.Fatalf("party %d, after %d and %s: %+v", party, last, lastPet, s)
+			}
+			if party == 0 && len(seen) < 2 && s.Want > 3 {
+				t.Errorf("the first pets want %d", s.Want)
+			}
+			last, lastPet, seen[s.Pet], most = s.Want, s.Pet, true, max(most, s.Want)
+			scene, want := rec.scene(), s.Want
+
+			// The bell does nothing for an empty bowl.
+			act("serve")
+			if st().Turn != s.Turn {
+				t.Error("an empty bowl was served")
+			}
+			// Too many: it asks for the same again.
+			fill(want + 1)
+			act("serve")
+			if s = st(); s.Last != "many" || s.Want != want || s.Bowl != 0 || s.Phase != "hungry" {
+				t.Fatalf("one too many: %+v", s)
+			}
+			// Too few: it asks for the rest.
+			if want > 1 {
+				fill(want)
+				act("take")
+				act("serve")
+				if s = st(); s.Last != "few" || s.Want != 1 || s.Asked != want || s.Phase != "hungry" {
+					t.Fatalf("one too few: %+v", s)
+				}
+			}
+			if rec.scene() != scene {
+				t.Error("a serving that was not right makes the display flash")
+			}
+			fill(s.Want)
+			act("serve")
+			if s = st(); s.Phase != "full" || s.Last != "right" || !seen[s.Fed[len(s.Fed)-1]] {
+				t.Fatalf("just right: %+v", s)
+			}
+			if rec.scene() == scene {
+				t.Error("a pet that is full is the same scene")
+			}
+		}
+		act("next")
+		if s := st(); s.Phase != "party" || len(s.Fed) != s.Total {
+			t.Fatalf("all fed: %+v", s)
+		}
+	}
+	if most != 10 {
+		t.Errorf("after five parties the most was %d", most)
+	}
+
+	// What was meant for the bowl before does not count, and the bowl has
+	// a bottom and a brim.
+	act("next")
+	do(t, g, map[string]any{"do": "add", "turn": st().Turn - 1})
+	act("take")
+	if st().Bowl != 0 {
+		t.Errorf("in the bowl: %d", st().Bowl)
+	}
+	fill(bowlHolds + 5)
+	if st().Bowl != bowlHolds {
+		t.Errorf("in the bowl: %d", st().Bowl)
+	}
+	pet := st().Pet
+	act("next")
+	if st().Pet != pet {
+		t.Error("a hungry pet was skipped")
+	}
+	for _, bad := range []string{`{"do":"eat"}`, `{}`, `x`} {
+		if g.move([]byte(bad)) == nil {
+			t.Errorf("%s was taken for a move", bad)
+		}
+	}
+	for name, there := range map[string]bool{"rabbit-0.png": true, "pony-2.png": true, "carrot.png": true, "rabbit-3.png": false, "lion-0.png": false, "": false} {
+		if (g.file(name) != nil) != there {
+			t.Errorf("picture %q: %v", name, !there)
+		}
+	}
+}

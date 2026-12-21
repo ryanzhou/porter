@@ -51,6 +51,8 @@ type artist struct {
 	// paper is what white is drawn as; zero is plain white (see
 	// monsters.go).
 	paper uint8
+	// mood is what the eyes look like; see pets.go.
+	mood Mood
 }
 
 type pt struct{ x, y float64 }
@@ -146,21 +148,22 @@ func (a artist) inside(ink bool, pts []pt) {
 
 // along inks a stroke w thick with round ends.
 func (a artist) along(ink bool, w float64, pts []pt) {
-	x0, y0, x1, y1 := bounds(pts, w/2)
-	a.each(x0, y0, x1, y1, ink, func(x, y float64) bool {
-		for i := 1; i < len(pts); i++ {
-			p, q := pts[i-1], pts[i]
-			dx, dy := q.x-p.x, q.y-p.y
+	// One segment at a time: a line round something is over all of it,
+	// and each of its pieces over very little.
+	for i := 1; i < len(pts); i++ {
+		p, q := pts[i-1], pts[i]
+		dx, dy := q.x-p.x, q.y-p.y
+		l := dx*dx + dy*dy
+		x0, y0, x1, y1 := bounds([]pt{p, q}, w/2)
+		a.each(x0, y0, x1, y1, ink, func(x, y float64) bool {
 			t := 0.0
-			if l := dx*dx + dy*dy; l > 0 {
+			if l > 0 {
 				t = min(max(((x-p.x)*dx+(y-p.y)*dy)/l, 0), 1)
 			}
-			if math.Hypot(x-p.x-t*dx, y-p.y-t*dy) <= w/2 {
-				return true
-			}
-		}
-		return false
-	})
+			ex, ey := x-p.x-t*dx, y-p.y-t*dy
+			return ex*ex+ey*ey <= w*w/4
+		})
+	}
 }
 
 // curve is a smooth stroke through the points.
@@ -183,6 +186,10 @@ func both(draw func(m func(x float64) float64, side float64)) {
 // eye is a round black eye with a glint, which is what makes a face
 // friendly.
 func (a artist) eye(cx, cy, r float64) {
+	if a.mood != Hungry {
+		a.moodyEye(cx, cy, r)
+		return
+	}
 	a.oval(black, cx, cy, r, r*1.12, 0)
 	a.oval(white, cx+r*0.3, cy-r*0.4, r*0.36, r*0.36, 0)
 }

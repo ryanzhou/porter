@@ -122,14 +122,26 @@ func MonsterPicture(m Monster) *image.Gray {
 // MonsterPart is one part for a phone: black lines, coloured inside, and
 // nothing around it. Laid under each other the parts make the monster.
 func MonsterPart(part, i, s int, inside color.RGBA) []byte {
-	img := monsterCut(part, i, s)
+	return cutOut(monsterCut(part, i, s), inside, func(x int, top bool) bool {
+		// Not at the necks and waists, which are open.
+		u := float64(x) * 100 / float64(s)
+		if top {
+			return part == MonsterHead || u < neckLeft-line || u > neckRight+line
+		}
+		return part == MonsterLegs || u < waistLeft-line || u > waistRight+line
+	})
+}
+
+// cutOut colours a drawing for a phone: black lines, the colour given
+// inside them, and nothing around. What can be reached from the sides
+// without crossing a line is outside; ends says whether the drawing ends
+// at x, at the top or the bottom, or goes on there.
+func cutOut(img *image.Gray, inside color.RGBA, ends func(x int, top bool) bool) []byte {
 	b := img.Bounds()
-	// What can be reached from the sides without crossing a line is
-	// outside.
 	outside := make([]bool, b.Dx()*b.Dy())
 	var todo []image.Point
 	reach := func(x, y int) {
-		if (image.Point{x, y}).In(b) && img.GrayAt(x, y).Y >= 0x80 && !outside[(y-b.Min.Y)*b.Dx()+x] {
+		if (image.Point{X: x, Y: y}).In(b) && img.GrayAt(x, y).Y >= 0x80 && !outside[(y-b.Min.Y)*b.Dx()+x] {
 			outside[(y-b.Min.Y)*b.Dx()+x] = true
 			todo = append(todo, image.Pt(x, y))
 		}
@@ -139,12 +151,10 @@ func MonsterPart(part, i, s int, inside color.RGBA) []byte {
 		reach(b.Max.X-1, y)
 	}
 	for x := 0; x < b.Dx(); x++ {
-		// And from above and below, beside the necks and waists.
-		u := float64(x) * 100 / float64(s)
-		if part == MonsterHead || u < neckLeft-line || u > neckRight+line {
+		if ends(x, true) {
 			reach(x, b.Min.Y)
 		}
-		if part == MonsterLegs || u < waistLeft-line || u > waistRight+line {
+		if ends(x, false) {
 			reach(x, b.Max.Y-1)
 		}
 	}
@@ -243,35 +253,25 @@ func mirror(pts []pt) []pt {
 
 // form draws several shapes as one: a single outline around all of them,
 // and white inside.
-func (a artist) form(shapes ...[]pt) {
-	for _, s := range shapes {
-		a.along(black, line, append(append([]pt(nil), s...), s[0]))
+func (a artist) form(shapes ...[]pt) { a.outlined(line, shapes...) }
+
+// outlined is form with an outline w thick.
+func (a artist) outlined(w float64, shapes ...[]pt) {
+	closed := make([][]pt, len(shapes))
+	for i, s := range shapes {
+		closed[i] = append(append([]pt(nil), s...), s[0])
+		a.along(black, w, closed[i])
 	}
-	for _, s := range shapes {
+	// Every shape once more on a sheet of its own, to tell what is inside
+	// it and not on its outline.
+	sheet := artist{img: image.NewGray(image.Rect(0, 0, int(a.s), int(a.s))), s: a.s}
+	for i, s := range shapes {
+		clear(sheet.img.Pix)
+		sheet.inside(white, s)
+		sheet.along(black, w, closed[i])
 		x0, y0, x1, y1 := bounds(s, 0)
 		a.each(x0, y0, x1, y1, white, func(x, y float64) bool {
-			in := false
-			for i, j := 0, len(s)-1; i < len(s); j, i = i, i+1 {
-				p, q := s[i], s[j]
-				if (p.y > y) != (q.y > y) && x < (q.x-p.x)*(y-p.y)/(q.y-p.y)+p.x {
-					in = !in
-				}
-			}
-			if !in {
-				return false
-			}
-			for i, j := 0, len(s)-1; i < len(s); j, i = i, i+1 {
-				p, q := s[j], s[i]
-				dx, dy := q.x-p.x, q.y-p.y
-				t := 0.0
-				if l := dx*dx + dy*dy; l > 0 {
-					t = min(max(((x-p.x)*dx+(y-p.y)*dy)/l, 0), 1)
-				}
-				if math.Hypot(x-p.x-t*dx, y-p.y-t*dy) <= line/2 {
-					return false
-				}
-			}
-			return true
+			return sheet.img.GrayAt(int(x*a.s/100), int(y*a.s/100)).Y != 0
 		})
 	}
 }

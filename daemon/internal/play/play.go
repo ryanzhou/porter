@@ -67,7 +67,7 @@ type app struct {
 }
 
 // apps are the apps the router comes with, in the gallery's order.
-var apps = []app{hiding, monsters, drawing}
+var apps = []app{hiding, monsters, pets, drawing}
 
 const iconSide = 192
 

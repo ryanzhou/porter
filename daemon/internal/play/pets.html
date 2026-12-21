@@ -1,0 +1,143 @@
+<style>
+#stage { display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; }
+#stars { font-size: 26px; letter-spacing: 5px; line-height: 1; color: #e5a712; }
+#stars i { font-style: normal; color: #dccfae; }
+.big { border-radius: 28px; background: #16798a; color: #fff; line-height: 1; font-size: 46px; box-shadow: 0 5px 0 #0d5461; transition: opacity .2s; }
+.big:active, #food:active { transform: translateY(4px); }
+#go { width: min(56vw, 46vh); height: min(56vw, 46vh); border-radius: 50%; font-size: min(26vw, 21vh); padding: 0 0 0 .14em; animation: beat 1.6s infinite; }
+@keyframes beat { 50% { transform: scale(1.06) } }
+#pet { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
+#pet img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+#pet.hop img { animation: hop .45s 4 alternate; }
+@keyframes hop { to { transform: translateY(-18px) } }
+#pet.burp img { animation: burp .5s; }
+@keyframes burp { 30% { transform: scale(1.12, .94) } 60% { transform: scale(.95, 1.05) } }
+#bowl { width: 100%; max-width: 560px; height: 26vh; min-height: 130px; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: 1fr 1fr; gap: 4px; padding: 14px 22px 26px; background: #fff; border: 5px solid #1d2b32; border-radius: 22px 22px 90px 90px / 22px 22px 70px 70px; }
+#bowl button { min-width: 0; min-height: 0; display: grid; place-items: center; }
+#bowl img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; min-height: 0; }
+#bowl .new img { animation: drop .25s; }
+@keyframes drop { from { transform: translateY(-60px) scale(1.3); opacity: 0 } }
+#row { width: 100%; max-width: 560px; display: grid; grid-template-columns: 3fr 2fr; gap: 12px; height: 104px; }
+#food { border-radius: 28px; background: #ffe08a; box-shadow: 0 5px 0 #d9b04a; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 52px; line-height: 1; }
+#food img { height: 78px; pointer-events: none; }
+#next { width: 100%; max-width: 560px; padding: 22px; }
+.off { opacity: .35; }
+.busy .big { opacity: .45; pointer-events: none; }
+#party { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: grid; grid-template: repeat(3, 1fr) / repeat(2, 1fr); }
+#party img { width: 100%; height: 100%; min-height: 0; object-fit: contain; animation: hop .7s infinite alternate; }
+#party img:nth-child(even) { animation-delay: -.35s; }
+@media (orientation: landscape) {
+  #party { grid-template: repeat(2, 1fr) / repeat(3, 1fr); }
+  #stage.meal { display: grid; grid-template: auto 1fr 104px / 1fr 1fr; justify-items: center; }
+  .meal #pet { grid-area: 1 / 1 / 4 / 2; height: 100%; }
+  .meal #stars { grid-area: 1 / 2; } .meal #bowl { grid-area: 2 / 2; height: 100%; max-height: 300px; align-self: center; } .meal #row { grid-area: 3 / 2; }
+}
+</style>
+<script>
+"use strict";
+const stage = $("#stage");
+const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const mood = { hungry: 0, full: 1, burp: 2 };
+const img = (n) => '<img src="/files/' + n + '.png" alt="">';
+const some = (s, n) => words[n] + " " + (n === 1 ? s.food : s.foods);
+let state = null, shown = "", sending = 0, taught = false, resting = 0;
+function say(text) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en"; u.rate = .9; u.pitch = 1.2;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+// The display takes a moment to change, and an eager finger is kept from
+// running ahead of it. Filling the bowl never waits.
+function rest(ms) {
+  clearTimeout(resting);
+  stage.classList.add("busy");
+  resting = setTimeout(() => stage.classList.remove("busy"), ms);
+}
+async function act(what) {
+  sending++;
+  const s = await move({ do: what, turn: state.turn });
+  sending--;
+  if (s && !sending) show(s, true);
+  return s;
+}
+async function press(what, ms) {
+  // Only once what was dropped into the bowl has arrived there.
+  if (stage.classList.contains("busy") || sending) return;
+  rest(ms);
+  if (!await act(what)) stage.classList.remove("busy");
+}
+const wish = (s) => "The " + s.pet + " wants " + some(s, s.want) + ".";
+function add() {
+  if (state.bowl >= state.holds) return;
+  state.bowl++;
+  bowl(true);
+  say(words[state.bowl]);
+  act("add");
+}
+function take() {
+  if (!state.bowl) return;
+  state.bowl--;
+  bowl(false);
+  say(state.bowl ? words[state.bowl] : "Empty!");
+  act("take");
+}
+function bowl(fresh) {
+  const b = $("#bowl");
+  while (b.children.length > state.bowl) b.lastChild.remove();
+  while (b.children.length < state.bowl) {
+    const e = document.createElement("button");
+    e.innerHTML = img(state.food);
+    e.setAttribute("aria-label", "Take one out");
+    if (fresh) e.className = "new";
+    e.onclick = take;
+    b.append(e);
+  }
+  $("#bell").classList.toggle("off", !state.bowl);
+}
+function show(s, mine) {
+  state = s;
+  const key = s.phase + s.turn;
+  if (key !== shown) {
+    shown = key;
+    draw(s, mine);
+  } else if (s.phase === "hungry") bowl(false);
+}
+const starRow = (s) => '<div id="stars" aria-label="' + s.fed.length + ' of ' + s.total + ' fed">' + "★".repeat(s.fed.length) + "<i>" + "★".repeat(s.total - s.fed.length) + "</i></div>";
+function draw(s, mine) {
+  stage.classList.toggle("meal", s.phase === "hungry");
+  if (s.phase === "start") {
+    stage.innerHTML = '<button class="big" id="go" aria-label="Play">▶</button>';
+    // iOS speaks only after it has been asked to in answer to a tap.
+    $("#go").onclick = () => { say("Who is hungry?"); press("next", 3000); };
+  } else if (s.phase === "hungry") {
+    const burp = s.last === "many";
+    stage.innerHTML = starRow(s) + '<button id="pet" class="' + (burp ? "burp" : "") + '" aria-label="' + wish(s) + '">' + img(s.pet + "-" + (burp ? mood.burp : mood.hungry)) +
+      '</button><div id="bowl"></div><div id="row"><button id="food" aria-label="Put one in">' + img(s.food) + '<span>+</span></button><button class="big" id="bell" aria-label="Serve">🔔</button></div>';
+    $("#pet").onclick = () => say(wish(s));
+    $("#food").onclick = add;
+    $("#bell").onclick = () => { if (state.bowl) press("serve", 1800); else say(wish(s)); };
+    bowl(false);
+    if (!mine) return;
+    if (burp) say("Burp! That was too many. Just " + some(s, s.want) + ", please.");
+    else if (s.last === "few") say("Yum. Still hungry! " + words[s.want] + " more, please.");
+    else {
+      say(wish(s) + (taught ? "" : " Put them in the bowl, then ring the bell."));
+      taught = true;
+    }
+  } else if (s.phase === "full") {
+    stage.innerHTML = starRow(s) + '<button id="pet" class="hop" aria-label="' + s.pet + '">' + img(s.pet + "-" + mood.full) + '</button><button class="big" id="next" aria-label="Next">▶</button>';
+    $("#pet").onclick = () => say("Thank you!");
+    $("#next").onclick = () => { if (s.fed.length === s.total) say("Everyone is full!"); press("next", 3000); };
+    rest(3000);
+    if (mine) say("Yum yum! " + some(s, s.asked) + ". Thank you!");
+  } else {
+    stage.innerHTML = '<div id="party">' + s.fed.map((n) => img(n + "-" + mood.full)).join("") + '</div><button class="big" id="next" aria-label="Play again">▶</button>';
+    $("#next").onclick = () => press("next", 3000);
+    rest(3000);
+  }
+}
+watch(900, (s) => { if (!sending) show(s, false); });
+</script>
