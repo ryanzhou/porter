@@ -1,0 +1,170 @@
+<style>
+body { background: #bfe3a0; transition: background .6s; }
+body.caves { background: #2a2631; color: #fff; } body.sea { background: #9fdcec; } body.castle { background: #d8d0e6; } body.riddle, body.start, body.home { background: #fdf3df; color: #1d2b32; }
+#stage { display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; --below: 190px; }
+#bar { display: flex; gap: 10px; align-items: center; width: 100%; max-width: 1000px; min-height: 64px; }
+#bag { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+#bag button { width: 54px; height: 54px; border-radius: 16px; background: rgba(255,255,255,.8); padding: 5px; animation: pop .4s; }
+#bag img, .card img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+#gems { display: flex; align-items: center; gap: 4px; font-size: 28px; } #gems img { width: 34px; }
+#hint { width: 74px; height: 74px; border-radius: 50%; background: #ffd26e; font-size: 38px; box-shadow: 0 4px 0 #d59a1d; flex: none; }
+#hint:active { transform: translateY(3px); }
+.cells button { border-radius: 10px; }
+.forest .cells button { background: #cdebb2; margin: 1px; } .castle .cells button { background: #f1edf8; margin: 1px; }
+.castle .cells button.wall { background: repeating-linear-gradient(0deg, #8d80a8 0 3px, transparent 3px 14px), repeating-linear-gradient(90deg, #8d80a8 0 3px, #b3a7cb 3px 26px); border-radius: 4px; }
+.caves .cells button { background: #efe6d6; margin: 1px; } .caves .cells button.wall { background: #5b5366; } .caves .cells button.dark { background: #393342; }
+.sea .map { background-image: url(/files/sea.png); }
+.cells button.hint::before { content: ""; position: absolute; inset: -4px; border: 6px solid #ff5a36; border-radius: 16px; animation: beat .8s infinite; z-index: 3; pointer-events: none; }
+.cells button.to { box-shadow: inset 0 0 0 4px rgba(0,0,0,.3); }
+#hero { position: absolute; width: 14.2857%; height: 25%; transition: left .45s, top .45s; pointer-events: none; z-index: 2; }
+#hero img { position: absolute; inset: 18% 6% 0; width: 88%; height: 82%; object-fit: contain; }
+#hero::before { content: ""; position: absolute; left: 50%; top: 0; margin-left: -9px; border: 9px solid transparent; border-top: 12px solid #ff5a36; border-bottom: 0; animation: nod 1s infinite alternate; }
+@keyframes nod { to { transform: translateY(-4px) } }
+#hero.afloat img { inset: 4% 20% 30%; width: 60%; height: 66%; } #hero.afloat::before { display: none; }
+#hero.afloat::after { content: ""; position: absolute; left: 5%; right: 5%; bottom: 6%; height: 32%; background: #c98b4e; border: 4px solid #111; border-radius: 0 0 40% 40% / 0 0 90% 90%; }
+#over2 { position: fixed; inset: 0; background: rgba(20,24,30,.55); display: grid; place-items: center; padding: 18px; z-index: 5; }
+.box { background: #fff; color: #1d2b32; border-radius: 34px; padding: 22px; width: min(100%, 520px); max-height: 100%; display: flex; flex-direction: column; gap: 16px; align-items: center; animation: pop .35s; }
+.talk { display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%; }
+.talk .face { width: min(38vw, 30vh, 170px); height: min(38vw, 30vh, 170px); object-fit: contain; }
+.bubble { position: relative; width: min(34vw, 26vh, 150px); height: min(34vw, 26vh, 150px); border-radius: 30px; background: #e8f3f6; display: grid; place-items: center; font-size: min(18vw, 13vh, 84px); padding: 14px; }
+.bubble::before { content: ""; position: absolute; left: -16px; top: 42%; border: 12px solid transparent; border-right-color: #e8f3f6; border-left: 0; border-right-width: 18px; }
+.bubble img { width: 100%; height: 100%; min-height: 0; object-fit: contain; } .bubble.not img { opacity: .45; }
+.words { font-size: 19px; text-align: center; line-height: 1.3; }
+.row { display: flex; gap: 12px; width: 100%; }
+.row .big { flex: 1; padding: 14px; min-height: 84px; display: grid; place-items: center; } .row .big img { height: 58px; }
+.row .no { flex: 0 0 84px; background: #dfe5e8; color: #1d2b32; box-shadow: 0 5px 0 #b7c1c6; }
+.give { background: #2f9e44 !important; box-shadow: 0 5px 0 #1f6e2f !important; }
+#grid { flex: 1; min-height: 0; width: 100%; max-width: 900px; display: grid; gap: 12px; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+#grid.n3 .card:last-child, #grid.n5 .card:last-child { grid-column: 1 / 3; }
+.card { border-radius: 28px; min-height: 0; min-width: 0; display: grid; place-items: center; padding: 14px; background: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.14); font-size: min(24vw, 16vh); line-height: 1; transition: opacity .3s; overflow: hidden; }
+.card img { min-height: 0; } .card:active { transform: translateY(4px) scale(.98); }
+.card.no { opacity: .22; pointer-events: none; animation: shake .4s; } .card.got { background: #bfeac8; pointer-events: none; }
+@keyframes shake { 25% { transform: translateX(-9px) } 50% { transform: translateX(9px) } 75% { transform: translateX(-6px) } }
+#top { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; font-size: 58px; line-height: 1; } #top img { height: 84px; }
+#top #leave { width: 64px; height: 64px; border-radius: 20px; background: #e9dfc8; font-size: 34px; margin-right: auto; } #top i { width: 64px; margin-left: auto; }
+.pick { font-size: 24px; text-align: center; } .pick img { width: min(40vw, 24vh); }
+#fam { display: flex; align-items: end; justify-content: center; width: 100%; } #fam img { width: 34%; max-width: 230px; animation: hop .8s infinite alternate; } #fam img:nth-child(2) { width: 26%; animation-delay: -.4s; }
+@keyframes hop { to { transform: translateY(-14px) } }
+#feast { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; font-size: 30px; } #feast img { width: 58px; height: 58px; object-fit: contain; }
+.wide { width: 100%; max-width: 620px; padding: 22px; }
+#anew { width: 84px; height: 84px; border-radius: 26px; font-size: 38px; background: #fff; position: relative; overflow: hidden; }
+#anew::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background: rgba(214,69,46,.45); } #anew.held::after { height: 100%; transition: height 1.2s linear; }
+@media (orientation: landscape) and (max-height: 520px) {
+  #stage { flex-direction: row; --below: 26px; gap: 10px; } #stage.start, #stage.home, #stage.asleep { flex-direction: column; }
+  #bar { order: 2; width: 128px; flex-direction: column; align-self: stretch; } #bag { align-content: start; } .map { flex: 1; width: auto; max-width: calc((100vh - 26px) * 480 / 280); }
+  #grid { grid-template-columns: repeat(4, 1fr); height: 100%; } #grid.n3 { grid-template-columns: repeat(3, 1fr); } #grid.n5 { grid-template-columns: repeat(5, 1fr); } #grid.n3 .card:last-child, #grid.n5 .card:last-child { grid-column: auto; } #top { width: 110px; flex-direction: column; } #top #leave, #top i { margin: 0; }
+  .box { width: min(100%, 640px); padding: 14px; gap: 8px; } .row .big { min-height: 60px; padding: 8px; } .words { font-size: 17px; }
+  .pick img { width: 22vh; } #fam img { width: 28vh; } #fam img:nth-child(2) { width: 22vh; } #feast { font-size: 22px; } #feast img { width: 38px; height: 38px; } .wide { padding: 10px; } .heroes { grid-auto-rows: auto; }
+}
+</style>
+<script>
+"use strict";
+const stage = $("#stage");
+let state = null, shown = "", heard = -1, sending = 0;
+const pic = (n, c) => '<img class="' + (c || "") + '" src="' + file(n) + '" alt="' + n + '">';
+async function act(m, ms) {
+  if (sending || stage.classList.contains("busy")) return;
+  sending++;
+  const s = await move(Object.assign({ turn: state.turn }, m));
+  sending--;
+  if (!s) return;
+  const news = s.visit !== state.visit;
+  rest(news ? 2200 : ms || 450);
+  // Said on the phone that did it, not on all of them.
+  if (s.noted !== heard && s.note) say(s.note);
+  show(s);
+}
+function show(s) {
+  state = s; heard = s.noted;
+  const key = s.phase === "walk" ? "walk" + s.land + s.homes : s.phase + (s.phase === "riddle" ? s.visit : "") + s.heroes.join();
+  if (key !== shown) {
+    shown = key;
+    document.body.className = s.phase === "walk" ? s.land : s.phase === "asleep" ? "start" : s.phase;
+    stage.classList.remove("start", "home", "asleep", "walk", "riddle");
+    stage.classList.add(s.phase);
+    ({ start: drawStart, asleep: drawAsleep, walk: drawWalk, riddle: drawRiddle, home: drawHome })[s.phase](s);
+  }
+  if (s.phase === "walk") { walk(s); talk(s); }
+  if (s.phase === "riddle") for (const c of document.querySelectorAll(".card")) {
+    c.classList.toggle("no", s.riddle.wrong.includes(c.dataset.n));
+    c.classList.toggle("got", s.riddle.picked.includes(c.dataset.n));
+  }
+}
+function drawStart(s) {
+  stage.innerHTML = '<div class="pick">' + pic("dragon") + '<div>Who will help the dragon?</div></div><div id="grid" class="heroes">' + s.heroes.map((n) => '<button class="card" data-n="' + n + '" aria-label="' + n + '">' + pic(n) + "</button>").join("") + "</div>";
+  for (const c of document.querySelectorAll(".card")) c.onclick = () => act({ do: "hero", pick: c.dataset.n });
+}
+function drawAsleep(s) {
+  stage.innerHTML = '<div id="fam">' + pic(s.hero) + '</div><button class="big wide" id="go2" aria-label="Go on">▶</button><button id="anew" aria-label="Hold to start a new quest">🗑️</button>';
+  $("#go2").onclick = () => act({ do: "wake" });
+  const b = $("#anew");
+  let timer = 0, done = false;
+  const up = () => { clearTimeout(timer); b.classList.remove("held"); };
+  b.onpointerdown = () => { done = false; b.classList.add("held"); timer = setTimeout(() => { done = true; up(); act({ do: "new" }); }, 1200); };
+  b.onpointerup = b.onpointerleave = b.onpointercancel = up;
+  b.onclick = () => { if (!done) say("Hold to start a new quest."); };
+}
+function drawHome(s) {
+  stage.innerHTML = '<div id="fam">' + pic("dragon") + pic("baby dragon") + pic(s.hero) + '</div><div id="feast">' + pic("gem") + s.gems + " of " + s.inAll + '</div><div id="feast">' +
+    s.bag.filter((n) => !["lantern", "boat", "key", "shell"].includes(n)).map((n) => pic(n)).join("") + '</div><button class="big wide" id="go2" aria-label="A new quest">▶</button>';
+  $("#go2").onclick = () => act({ do: "new" });
+}
+function drawWalk(s) {
+  stage.innerHTML = '<div id="bar"><div id="bag"></div><div id="gems">' + pic("gem") + '<span></span></div><button id="hint" aria-label="What now?">💡</button></div>' +
+    '<div class="map"><div class="cells">' + s.things.map((_, i) => '<button data-i="' + i + '"></button>').join("") + '<div id="hero"></div></div></div>';
+  for (const b of document.querySelectorAll(".cells button")) b.onclick = () => {
+    for (const o of document.querySelectorAll(".to")) o.classList.remove("to");
+    b.classList.add("to"); setTimeout(() => b.classList.remove("to"), 500);
+    act({ do: "go", cell: +b.dataset.i });
+  };
+  $("#hint").onclick = () => act({ do: "hint" });
+}
+function walk(s) {
+  document.querySelectorAll(".cells button").forEach((b, i) => {
+    const what = s.things[i], g = s.ground[i], img = $("img", b);
+    b.className = (g === "?" ? "dark " : g === "#" && s.land !== "sea" ? "wall " : "") + (s.hint === i ? "hint " : "") + (b.classList.contains("to") ? "to" : "");
+    b.ariaLabel = g === "?" ? "Dark" : what || "Go here";
+    if ((img ? img.alt : "") !== what) b.innerHTML = what ? pic(what) : "";
+  });
+  const h = $("#hero");
+  h.className = s.afloat ? "afloat" : "";
+  h.style.left = s.at % 7 * 100 / 7 + "%"; h.style.top = Math.floor(s.at / 7) * 25 + "%";
+  if (!h.firstChild) h.innerHTML = pic(s.hero);
+  const bag = $("#bag"), full = s.bag.join();
+  if (bag.dataset.n !== full) {
+    bag.dataset.n = full;
+    bag.innerHTML = s.bag.map((n) => '<button aria-label="' + n + '">' + pic(n) + "</button>").join("");
+    bag.childNodes.forEach((b, i) => { b.onclick = () => say(an(s.bag[i]) + "."); });
+  }
+  $("#gems span").textContent = s.gems;
+}
+let spoken = "";
+function talk(s) {
+  const t = s.talk, key = t ? JSON.stringify(t) + s.noted : "";
+  if (key === spoken && !!t === !!$("#over2")) return;
+  spoken = key;
+  if ($("#over2")) $("#over2").remove();
+  if (!t) return;
+  const d = document.createElement("div");
+  d.id = "over2";
+  const go = (what, inside, c) => '<button class="big ' + (c || "") + '" data-do="' + what + '" aria-label="' + ({ close: "Go on", give: "Give it", riddle: "Try the riddle" })[what] + '">' + inside + "</button>";
+  const bubble = t.kind === "riddle" ? "❓" : t.kind === "thanks" ? "❤️" : pic(t.thing);
+  const not = t.kind === "locked" || t.kind === "want" && !t.have;
+  d.innerHTML = '<div class="box"><div class="talk">' + pic(t.who, "face") + '<div class="bubble ' + (not ? "not" : "") + '">' + bubble + '</div></div><div class="words"></div><div class="row">' +
+    (t.kind === "want" && t.have ? go("give", pic(t.thing), "give") : t.kind === "riddle" ? go("close", "✕", "no") + go("riddle", "▶") : go("close", "▶")) + "</div></div>";
+  $(".words", d).textContent = s.note;
+  $(".talk", d).onclick = () => say(s.note);
+  for (const b of d.querySelectorAll("[data-do]")) b.onclick = () => act({ do: b.dataset.do });
+  stage.append(d);
+}
+function drawRiddle(s) {
+  const r = s.riddle, number = r.kind === "count";
+  stage.innerHTML = '<div id="top"><button id="leave" aria-label="Back">✕</button><button id="look" aria-label="Look at the display">' + (r.about ? pic(r.about) : "👀") + "</button><i></i></div>" +
+    '<div id="grid" class="n' + r.choices.length + '">' + r.choices.map((n) => '<button class="card" data-n="' + n + '" aria-label="' + n + '">' + (number ? n : pic(n)) + "</button>").join("") + "</div>";
+  const ask = s.note;
+  $("#look").onclick = () => say(ask);
+  $("#leave").onclick = () => act({ do: "leave" });
+  for (const c of document.querySelectorAll(".card")) c.onclick = () => act({ do: "answer", pick: c.dataset.n });
+}
+watch(900, (s) => { if (!sending) show(s); });
+</script>

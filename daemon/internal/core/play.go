@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/ryanzhou/porter/daemon/internal/fw"
@@ -17,6 +18,7 @@ const playIdle = 10 * time.Minute
 // newPlay makes the host of the apps on the display; c.disp is there.
 func (c *Core) newPlay() *play.Host {
 	return &play.Host{Log: c.log, Show: c.disp.Play, Ended: c.Kick, Idle: playIdle,
+		Dir:   filepath.Join(c.opt.DataDir, "games"),
 		Alive: func() bool { return c.disp.Status().Present }}
 }
 

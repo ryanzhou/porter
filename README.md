@@ -647,6 +647,12 @@ opens the same page on your own phone.
   number of carrots, bones or fish; tap them into its bowl, counted
   aloud, and ring the bell. With too few it asks for the rest, with too
   many it burps and asks again. The numbers grow with every meal.
+- **Dragon quest**: a baby dragon is lost. The way leads through a
+  forest, dark caves and over the sea to a castle, past animals who need
+  something and riddles to solve. In the caves, and for the riddles, only
+  the display has the answer. A light bulb says what to do next, nothing
+  can be lost, and the quest is saved on the router for another day.
+  Every quest is a different one.
 - **Treasure island**: dig for a key and then for the treasure it opens,
   by tapping squares of the map. Footprints lead the way. Everyone
   searches the same island, and each one is new.

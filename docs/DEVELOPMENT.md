@@ -698,7 +698,13 @@ every subsystem against it and against what the network is doing.
   (`AnimalPicture` for the display, `Sticker` in colour for a phone),
   and `display/maps.go` the map of 7 by 4 squares that the island and
   the town share with their pages (`.map` in `frame.html`). An app with
-  a method `hung` that says true keeps its picture up for a day.
+  a method `hung` that says true keeps its picture up for a day, and one
+  that is a `keeper` is saved in `/data/porter/games`. "Dragon quest" is
+  `play/quest.go` (rules and riddles), `play/questmap.go` (how the lands
+  are laid out) and `display/quest.go` (pictures). `TestQuest` plays a
+  thousand quests to the end by their own hints; a change to the layout
+  is not right until it does. When `journey` changes so that an older one
+  cannot be gone on with, raise `journeyVersion`.
 
 ## The image
 

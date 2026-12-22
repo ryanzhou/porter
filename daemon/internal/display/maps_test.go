@@ -17,7 +17,7 @@ func TestStickers(t *testing.T) {
 		names = append(names, name)
 	}
 	for _, name := range names {
-		if colours[name].A == 0 && name != "hole" && len(name) != len("footprints-0") {
+		if colours[name].A == 0 && name != "hole" && name != "whirlpool" && len(name) != len("footprints-0") {
 			t.Errorf("%s has no colour", name)
 		}
 		pic, err := png.Decode(bytes.NewReader(Sticker(name, 200)))

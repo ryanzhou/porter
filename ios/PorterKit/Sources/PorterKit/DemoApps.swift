@@ -7,6 +7,26 @@ import Foundation
 extension DemoRouter {
     /// The sample router's games and apps.
     static let apps: [RouterApp] = [
+        RouterApp(id: "quest", name: "Dragon quest", about: "Bring the lost baby dragon home. Cross the forest, the dark caves and the sea to the castle, help those you meet and solve riddles. You can carry on another day.", icon: [
+            "iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAABlBMVEUAAAD///+l2Z/dAAAE20lEQVR42szYQc4VKRAH8D8fRlyY",
+            "tEsXRjyCS3d8R/EYrmwSDzJHGbwJyVyA2WHCUJMqmgZev9EvTkx8C/1e/143NA1VRYP+4/PbgFf3IQHbXfCAugcFANwdiAzmDngG",
+            "dYUK+ewXSIDyU78wNUE0NYLRxManqVuocvk6GumQofm/AHsDqTWbztY7hHbTpZ04gT/+OFtHb1v3M/cFSr926uOI3inXf2EXiP0K",
+            "td/7AeG8Y68X8OcYRbXAGNWEGeo5EpSP1nD0ZR8PzE2Qp8lynNyOpGne+G2CqAcEM0EY06b/qIG3A7J6CkxTkwoG1HEb55cDliUz",
+            "oMwrhrz7MWQ9Q7ADzAzxCZC2Gdq3n4RoZ2gt/iQEN0PR/wf2GeoAv4L6FYA7cfKn4Q8i4iBDRN9mqIaoWKLsiOI+QBVDlDleWaLo",
+            "fIeqeP4kQxQ3nj3S+wa8opImChuvqAki2oLhBQQzQUALDhwWoCfw2IkRmirUgAcO6hzKoDjEP54g0R7YKyCxvwP/bSvgCrDnIyd0",
+            "2Cq8zQp7WuABpqhgs/Yu4nGCZzBZxS0ZbyPeTfACOulooglbwKsJXkElk3TY4ubx4oSMd0A0WQcbDfBMAlODx+cIW1HeJY2PDxN4",
+            "i0dbAJcfkNUABQc4Th4FKPAnPMfuZVCoQFV8POElJNgDEvzxXqBuVF5DBp2TMMNrR2mHzAMlATpoCdleZgRKe9z81KORGCoP3oED",
+            "WjQSZxiClf/AsPOs4aXKKz9ankdVwPLPpCm5OJ+c4VCxcXN1IyqOKO3clYQdnGL8umoVJyBUKMK6okAeO/h+L+tDjgGfb+HzAW/V",
+            "Cv6TgMfLW3jP7ZLHM71CeCcQgFvgI2A3K0S+Bih8EPjSDn4VeMMQ33B2PBKeJLuED4bhbasv3Jm+Ez4JbJzgYq8ZePhVYkgbh//Q",
+            "ehC5h1mnTYCjq9dH+fGV42sDw4DtLwGdGCJDNtFxev675fW8U+GfMgSB1PJ62anoAQWug+uQDsgztF6FXc6Qaomh9u6GnTJsB9sh",
+            "2hlMZsgyJBy4MrYooJPlwMYQGkgwqkCwLeKBghPopRoYynfB71eo6nsAhjLAMchMpCvQAjJWA6piqAN2kkMD1FH0digCNEBykSxn",
+            "HkRCr0UZdJZVqxl8nz6KIQhIZA59wukjcjPw7IytEMt8ohxCu6de00mVJ3fLK4qhHsuNe1ggKyrN9X2v+fmZV8CukPkucbY7g5GY",
+            "WK7gWrD02wpSNeJSyBzfJ/iH6M8baOs87bX9InY4yqvoihkFFkaldkLoUG7hzDhqBe/OlHoDI3OucGbOXib37k41gzykbyQ1xXEB",
+            "jCJzCsg/hLDWcKO+4sGpLZDtfega8Jxp88q1b72yNH1ceDTittS7rUnuxlzvqiOMShD1A4pMCXf8A7eU57UF1n0pz+VHvJuJai3o",
+            "5bK9xFm2AFwMJS5YtpvdBH/JsPmVvdl/8NyrUOBgtuxYuDcEbOno3bT5cRLe45jifR8lN6HjcfK085I1qb7yaln3ajLzORV4dd32",
+            "BXy5bPsSN1k/cibfbnaQfL9Jj43tuRk91gNuNqMka7qYDFw2vDzim79seOWVAceV2y0yBxYTp9cDZ/LH8bls3EM7ri+QG9jr64T1",
+            "Sk95AUHLCU96+/GbvsX5VfBvAAAA//++n89I9GZGiAAAAABJRU5ErkJggg==",
+        ].joined()),
         RouterApp(id: "hiding", name: "Who’s hiding?", about: "An animal hides on the display. Tap the picture of who it is. For small children; no reading needed.", icon: [
             "iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAABlBMVEUAAAD///+l2Z/dAAAEgUlEQVR42uzYPY7eNhMH8D9fGlZj",
             "LNstXoQ+gssUxipH8RH2AIZFVy5zBF9FR5FvwJIGCDKYGX4MtRukSRdv4X1WP0kjkc/MkEb9m59f8C/Bj/vBbw3OO9gO+3o8D3Ar",

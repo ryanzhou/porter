@@ -34,7 +34,7 @@ func TestAnimals(t *testing.T) {
 		}
 		seen[string(img.Pix)] = name
 	}
-	if AnimalPicture("dragon", 100) != nil {
-		t.Error("a picture of a dragon")
+	if AnimalPicture("unicorn", 100) != nil {
+		t.Error("a picture of a unicorn")
 	}
 }

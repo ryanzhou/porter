@@ -138,34 +138,7 @@ func MonsterPart(part, i, s int, inside color.RGBA) []byte {
 // at x, at the top or the bottom, or goes on there.
 func cutOut(img *image.Gray, inside color.RGBA, ends func(x int, top bool) bool) []byte {
 	b := img.Bounds()
-	outside := make([]bool, b.Dx()*b.Dy())
-	var todo []image.Point
-	reach := func(x, y int) {
-		if (image.Point{X: x, Y: y}).In(b) && img.GrayAt(x, y).Y >= 0x80 && !outside[(y-b.Min.Y)*b.Dx()+x] {
-			outside[(y-b.Min.Y)*b.Dx()+x] = true
-			todo = append(todo, image.Pt(x, y))
-		}
-	}
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		reach(0, y)
-		reach(b.Max.X-1, y)
-	}
-	for x := 0; x < b.Dx(); x++ {
-		if ends(x, true) {
-			reach(x, b.Min.Y)
-		}
-		if ends(x, false) {
-			reach(x, b.Max.Y-1)
-		}
-	}
-	for len(todo) > 0 {
-		p := todo[len(todo)-1]
-		todo = todo[:len(todo)-1]
-		reach(p.X+1, p.Y)
-		reach(p.X-1, p.Y)
-		reach(p.X, p.Y+1)
-		reach(p.X, p.Y-1)
-	}
+	outside := around(img, ends)
 	pal := image.NewPaletted(image.Rect(0, 0, b.Dx(), b.Dy()), color.Palette{color.Black, inside, color.White, color.Transparent})
 	for y := 0; y < b.Dy(); y++ {
 		for x := 0; x < b.Dx(); x++ {
@@ -745,4 +718,39 @@ func MonsterIcon(m Monster, side int) *image.Gray {
 		}
 	}
 	return c.img
+}
+
+// around says of every pixel whether it is outside of what is drawn:
+// white that can be reached from the edges.
+func around(img *image.Gray, ends func(x int, top bool) bool) []bool {
+	b := img.Bounds()
+	outside := make([]bool, b.Dx()*b.Dy())
+	var todo []image.Point
+	reach := func(x, y int) {
+		if (image.Point{X: x, Y: y}).In(b) && img.GrayAt(x, y).Y >= 0x80 && !outside[(y-b.Min.Y)*b.Dx()+x] {
+			outside[(y-b.Min.Y)*b.Dx()+x] = true
+			todo = append(todo, image.Pt(x, y))
+		}
+	}
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		reach(0, y)
+		reach(b.Max.X-1, y)
+	}
+	for x := 0; x < b.Dx(); x++ {
+		if ends(x, true) {
+			reach(x, b.Min.Y)
+		}
+		if ends(x, false) {
+			reach(x, b.Max.Y-1)
+		}
+	}
+	for len(todo) > 0 {
+		p := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		reach(p.X+1, p.Y)
+		reach(p.X-1, p.Y)
+		reach(p.X, p.Y+1)
+		reach(p.X, p.Y-1)
+	}
+	return outside
 }

@@ -20,12 +20,15 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"golang.org/x/net/netutil"
 
+	"github.com/ryanzhou/porter/daemon/internal/config"
 	"github.com/ryanzhou/porter/daemon/internal/display"
 )
 
@@ -57,6 +60,17 @@ type session interface {
 	file(name string) []byte
 }
 
+// keeper is a session that can be gone on with another day.
+type keeper interface {
+	// resume is given what was kept, before anything else happens. What
+	// it cannot use it leaves alone.
+	resume(kept []byte)
+	// keep is asked after every move, and once more at the end, for what
+	// there is to keep: nil if that has not changed, or not enough to
+	// write it down for.
+	keep(ending bool) []byte
+}
+
 // screen puts a picture on the display; see display.Manager.Play.
 type screen func(picture *image.Gray, scene string)
 
@@ -67,7 +81,7 @@ type app struct {
 }
 
 // apps are the apps the router comes with, in the gallery's order.
-var apps = []app{hiding, monsters, pets, island, town, missing, drawing}
+var apps = []app{quest, hiding, monsters, pets, island, town, missing, drawing}
 
 const iconSide = 192
 
@@ -95,6 +109,9 @@ type Host struct {
 	// Idle is how long nobody has to have played for the display to go
 	// back to the status.
 	Idle time.Duration
+	// Dir is where games are kept that take longer than a day; "" for
+	// nowhere.
+	Dir string
 
 	mu   sync.Mutex
 	run  *running
@@ -129,6 +146,11 @@ func (h *Host) start(a app, listen, url string) error {
 	defer h.mu.Unlock()
 	h.Show(display.InvitePicture(display.Invite{Title: a.name, URL: url, Icon: a.icon(400)}), "invite "+a.id)
 	r := &running{status: Status{ID: a.id, URL: url}, stop: make(chan struct{}), s: a.start(h.Show)}
+	if k, ok := r.s.(keeper); ok && h.Dir != "" {
+		if b, err := os.ReadFile(h.kept(a.id)); err == nil {
+			k.resume(b)
+		}
+	}
 	r.srv = &http.Server{
 		Handler: h.handler(r), ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second,
 		IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: slog.NewLogLogger(h.Log.Handler(), slog.LevelDebug),
@@ -138,6 +160,27 @@ func (h *Host) start(a app, listen, url string) error {
 	go h.watch(r)
 	h.Log.Info("app started on the display", "app", a.id, "url", url)
 	return nil
+}
+
+func (h *Host) kept(id string) string { return filepath.Join(h.Dir, id+".json") }
+
+// keep writes down what a session wants kept.
+func (h *Host) keep(r *running, ending bool) {
+	k, ok := r.s.(keeper)
+	if !ok || h.Dir == "" {
+		return
+	}
+	b := k.keep(ending)
+	if b == nil {
+		return
+	}
+	err := os.MkdirAll(h.Dir, 0o700)
+	if err == nil {
+		err = config.WriteFileAtomic(h.kept(r.status.ID), b, 0o600)
+	}
+	if err != nil {
+		h.Log.Warn("the game could not be saved", "app", r.status.ID, "err", err)
+	}
 }
 
 // Stop ends the app that runs, if one does, and gives the display back.
@@ -154,6 +197,7 @@ func (h *Host) end(r *running) bool {
 		return false
 	}
 	h.run = nil
+	h.keep(r, true)
 	close(r.stop)
 	r.srv.Close()
 	h.Show(nil, "")
@@ -260,6 +304,7 @@ func (h *Host) handler(r *running) http.Handler {
 				return
 			}
 			h.last, ok = time.Now(), true
+			h.keep(r, false)
 		})
 		if ok {
 			sendState(w)
