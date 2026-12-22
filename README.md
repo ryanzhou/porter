@@ -647,6 +647,15 @@ opens the same page on your own phone.
   number of carrots, bones or fish; tap them into its bowl, counted
   aloud, and ring the bell. With too few it asks for the rest, with too
   many it burps and asks again. The numbers grow with every meal.
+- **Treasure island**: dig for a key and then for the treasure it opens,
+  by tapping squares of the map. Footprints lead the way. Everyone
+  searches the same island, and each one is new.
+- **Build a town**: pick houses, roads, a castle or a dinosaur and tap
+  where they go. The picture frame leaves the finished town up on the
+  display, for a day at most. A town is kept until the router restarts;
+  hold the bin to start a new one.
+- **What's missing?** Look at a few things on the display; it flashes,
+  and one is gone. It starts with three things and ends with six.
 - **Drawing board** puts what a finger draws on the display.
 
 Several children can play together, each on a device of their own. The

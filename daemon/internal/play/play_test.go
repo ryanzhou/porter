@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/ryanzhou/porter/daemon/internal/display"
+	"strconv"
 )
 
 // screenRec remembers what was put on the display.
@@ -416,5 +417,266 @@ func TestPets(t *testing.T) {
 		if (g.file(name) != nil) != there {
 			t.Errorf("picture %q: %v", name, !there)
 		}
+	}
+}
+
+// Every island can be searched to the end, and whoever follows the
+// footprints is led to the key and the chest.
+func TestIsland(t *testing.T) {
+	rec := &screenRec{}
+	g := island.start(rec.show).(*islandGame)
+	st := func() islandState { return g.state().(islandState) }
+	dig := func(c int) { t.Helper(); do(t, g, map[string]any{"do": "dig", "cell": c, "round": st().Round}) }
+	dig(9)
+	if st().Phase != "start" {
+		t.Fatal("dug before there was an island")
+	}
+	lockedFirst := 0
+	for n := range 60 {
+		do(t, g, map[string]any{"do": "next", "round": st().Round})
+		s := st()
+		marks, land := 0, 0
+		for i := range s.Land {
+			if s.Marks[i] != "" {
+				marks++
+				if !s.Land[i] {
+					t.Fatal("a landmark at sea")
+				}
+				dig(i)
+			}
+			if s.Land[i] {
+				land++
+			} else {
+				dig(i)
+			}
+		}
+		if s = st(); marks != len(landmarks) || land < 18 || !onePiece(s.Land) || s.Dug != [display.MapCells]string{} || s.Phase != "key" || s.Key || s.Chest {
+			t.Fatalf("a new island: %+v", s)
+		}
+		if g.key == g.chest || !g.land[g.key] || !g.land[g.chest] || g.marks[g.key] != "" || g.marks[g.chest] != "" {
+			t.Fatalf("hidden in %d and %d", g.key, g.chest)
+		}
+		scene := rec.scene()
+		digs := 0
+		for _, c := range g.rng.Perm(display.MapCells) {
+			before := st()
+			target := g.key
+			if before.Phase == "chest" {
+				target = g.chest
+			}
+			if !before.Land[c] || before.Marks[c] != "" || before.Dug[c] != "" {
+				continue
+			}
+			dig(c)
+			digs++
+			s = st()
+			if s.Last.Cell != c || s.Last.What == "" || s.Last.What != s.Dug[c] {
+				t.Fatalf("dug at %d: %+v", c, s.Last)
+			}
+			if before.Phase == "key" {
+				target = g.key
+			}
+			if digs == 1 && (c == g.key || s.Phase != "key") {
+				t.Error("the key was under the first square")
+			}
+			if digs == 1 && c != g.chest && s.Dug[c] != display.Footprints(heading(c, target)) {
+				t.Errorf("the first find is %s", s.Dug[c])
+			}
+			if s.Phase == "found" {
+				break
+			}
+			if (rec.scene() != scene) != (before.Phase != s.Phase) {
+				t.Error("the display flashes for a hole, or not for the key")
+			}
+			scene = rec.scene()
+			if s.Phase == "key" && s.Chest {
+				lockedFirst++
+			}
+			// Footprints on the map always lead to what is looked for now.
+			for i, what := range s.Dug {
+				if len(what) == len("footprints-0") && what[:10] == "footprints" {
+					want := g.key
+					if s.Phase == "chest" {
+						want = g.chest
+					}
+					if what != display.Footprints(heading(i, want)) {
+						t.Fatalf("%s at %d leads astray", what, i)
+					}
+				}
+			}
+		}
+		if s = st(); s.Phase != "found" || s.Found != n+1 || !s.Key || !s.Chest {
+			t.Fatalf("searched everywhere: %+v", s)
+		}
+	}
+	if lockedFirst == 0 {
+		t.Error("never came upon the locked chest first")
+	}
+	for from, want := range map[[2]int]int{{8, 1}: 0, {8, 2}: 1, {8, 9}: 2, {8, 16}: 3, {8, 15}: 4, {8, 14}: 5, {8, 7}: 6, {8, 0}: 7, {0, 6}: 2, {0, 13}: 2} {
+		if got := heading(from[0], from[1]); got != want {
+			t.Errorf("from %d to %d: %d, not %d", from[0], from[1], got, want)
+		}
+	}
+	for _, bad := range []string{`{"do":"dig","cell":28}`, `{"do":"dig","cell":-1}`, `{"do":"sink"}`, `x`} {
+		if g.move([]byte(bad)) == nil {
+			t.Errorf("%s was taken for a move", bad)
+		}
+	}
+	for _, name := range append(append([]string{"key", "chest", "treasure", "hole", "map7", "footprints-7"}, landmarks...), junk...) {
+		if g.file(name+".png") == nil {
+			t.Errorf("no picture of %q", name)
+		}
+	}
+	if g.file("unicorn.png") != nil || g.file("cat") != nil {
+		t.Error("a picture there is none of")
+	}
+}
+
+func TestTown(t *testing.T) {
+	keptTown = display.Town{}
+	rec := &screenRec{}
+	g := town.start(rec.show).(*townGame)
+	st := func() townState { return g.state().(townState) }
+	do(t, g, map[string]any{"do": "show"})
+	scene := rec.scene()
+	for i, p := range buildings {
+		do(t, g, map[string]any{"do": "build", "cell": i, "piece": p})
+		if g.file(p+".png") == nil && p != "road" {
+			t.Errorf("no picture of %q", p)
+		}
+	}
+	if s := st(); s.Town[2] != "house" || s.Roads[0] != 2 || s.Roads[1] != 8 || s.Roads[2] != -1 || rec.scene() != scene || g.hung() {
+		t.Errorf("built: %+v", s)
+	}
+	do(t, g, map[string]any{"do": "hang"})
+	if !g.hung() || rec.scene() == scene {
+		t.Error("not hung up")
+	}
+	// Started again, it is still there, and building goes on.
+	g = town.start(rec.show).(*townGame)
+	if s := st(); s.Town[4] != "castle" || s.Hung {
+		t.Errorf("after a break: %+v", s)
+	}
+	do(t, g, map[string]any{"do": "hang"})
+	do(t, g, map[string]any{"do": "build", "cell": 2, "piece": ""})
+	if s := st(); s.Town[2] != "" || s.Hung {
+		t.Errorf("taken down and changed: %+v", s)
+	}
+	do(t, g, map[string]any{"do": "new"})
+	if st().Town != (display.Town{}) {
+		t.Error("a new town is not empty")
+	}
+	for _, bad := range []string{`{"do":"build","cell":28,"piece":"car"}`, `{"do":"build","cell":-1}`, `{"do":"build","cell":1,"piece":"prison"}`, `{"do":"burn"}`, `x`} {
+		if g.move([]byte(bad)) == nil {
+			t.Errorf("%s was taken for a move", bad)
+		}
+	}
+	for name, there := range map[string]bool{"road-0.png": true, "road-15.png": true, "road-16.png": false, "road--1.png": false, "road-x.png": false} {
+		if (g.file(name) != nil) != there {
+			t.Errorf("picture %q: %v", name, !there)
+		}
+	}
+}
+
+// A picture that is hung up stays when nobody plays.
+func TestHungPictureStays(t *testing.T) {
+	keptTown = display.Town{}
+	rec := &screenRec{}
+	h := testHost(rec)
+	h.Idle = 80 * time.Millisecond
+	if err := h.Start("town", freeAddr(t), "http://x/"); err != nil {
+		t.Fatal(err)
+	}
+	defer h.Stop()
+	h.mu.Lock()
+	do(t, h.run.s, map[string]any{"do": "hang"})
+	h.mu.Unlock()
+	time.Sleep(300 * time.Millisecond)
+	if h.Status().ID != "town" {
+		t.Fatal("the picture was taken down")
+	}
+	h.mu.Lock()
+	do(t, h.run.s, map[string]any{"do": "build", "cell": 0, "piece": "car"})
+	h.mu.Unlock()
+	for range 100 {
+		if h.Status().ID == "" {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Error("goes on for ever")
+}
+
+func TestMissing(t *testing.T) {
+	rec := &screenRec{}
+	g := missing.start(rec.show).(*missingGame)
+	var shown []string
+	g.paint = func(things []string) *image.Gray { shown = slices.Clone(things); return nil }
+	st := func() missingState { return g.state().(missingState) }
+	act := func(what, thing string) {
+		t.Helper()
+		do(t, g, map[string]any{"do": what, "thing": thing, "turn": st().Turn})
+	}
+	most, strangers := 0, 0
+	for range 4 {
+		for range perParty {
+			last := g.things
+			act("next", "")
+			before := shown
+			s := st()
+			if s.Phase != "look" || s.Count != len(before) || len(before) < 3 || len(before) > 6 || len(s.Choices) != 0 || s.Gone != "" {
+				t.Fatalf("to look at: %+v, %v", s, before)
+			}
+			if len(last) > 0 && slices.Contains(last, before[0]) {
+				t.Errorf("%s was there just now", before[0])
+			}
+			most = max(most, len(before))
+			act("ready", "")
+			s = st()
+			// What is gone is what was there and is not now.
+			gone := slices.DeleteFunc(slices.Clone(before), func(x string) bool { return slices.Contains(shown, x) })
+			if len(gone) != 1 || !slices.Contains(s.Choices, gone[0]) || s.Gone != "" || len(s.Choices) != min(len(before), choices) {
+				t.Fatalf("%v, then %v: %+v", before, shown, s)
+			}
+			act("again", "")
+			if !slices.Equal(shown, before) {
+				t.Error("something else to look at again")
+			}
+			act("ready", "")
+			for _, c := range s.Choices {
+				if c == gone[0] {
+					continue
+				}
+				act("guess", c)
+				w := st()
+				if w.Phase != "gone" || !slices.Contains(w.Wrong, c) || w.Still[len(w.Still)-1] != slices.Contains(before, c) {
+					t.Fatalf("a wrong guess: %+v", w)
+				}
+				if !slices.Contains(before, c) {
+					strangers++
+				}
+			}
+			act("guess", gone[0])
+			if s = st(); s.Phase != "found" || s.Gone != gone[0] {
+				t.Fatalf("a right guess: %+v", s)
+			}
+		}
+		act("next", "")
+		if s := st(); s.Phase != "party" || len(s.Found) != perParty {
+			t.Fatalf("all found: %+v", s)
+		}
+	}
+	if most != 6 || strangers == 0 {
+		t.Errorf("at most %d things, %d that were never there", most, strangers)
+	}
+	for _, x := range memorable {
+		if g.file(x+".png") == nil {
+			t.Errorf("no picture of %q", x)
+		}
+	}
+	act("next", "")
+	act("ready", "")
+	if g.move([]byte(`{"do":"guess","thing":"unicorn","turn":`+strconv.Itoa(st().Turn)+`}`)) == nil || g.move([]byte(`{"do":"cheat","turn":`+strconv.Itoa(st().Turn)+`}`)) == nil {
+		t.Error("not a move, and taken for one")
 	}
 }

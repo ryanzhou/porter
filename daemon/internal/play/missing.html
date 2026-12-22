@@ -1,0 +1,75 @@
+<style>
+#stage { display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; }
+#stars { font-size: 32px; letter-spacing: 6px; line-height: 1; color: #e5a712; }
+#stars i { font-style: normal; color: #dccfae; }
+#eyes { flex: 1; display: grid; place-content: center; font-size: min(50vw, 34vh); line-height: 1; }
+#grid { flex: 1; min-height: 0; width: 100%; max-width: 900px; display: grid; gap: 12px; grid-template: 1fr 1fr / 1fr 1fr; }
+#grid.three { grid-template: 1fr 1fr / 1fr 1fr; } #grid.three .card:last-child { grid-column: 1 / 3; }
+.card { border-radius: 28px; min-height: 0; min-width: 0; display: grid; place-items: center; padding: 14px; background: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.14); transition: transform .12s, opacity .3s; }
+.card:active { transform: translateY(4px) scale(.98); }
+.card img { width: 100%; height: 100%; min-height: 0; object-fit: contain; pointer-events: none; }
+.card.no { opacity: .22; box-shadow: none; animation: shake .4s; }
+.busy .card { pointer-events: none; }
+@keyframes shake { 25% { transform: translateX(-9px) } 50% { transform: translateX(9px) } 75% { transform: translateX(-6px) } }
+.wide { width: 100%; max-width: 900px; padding: 20px; }
+#hero { width: min(80vw, 50vh); animation: pop .5s; }
+#name { font-size: 46px; text-transform: capitalize; }
+#party { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#party img { width: min(28vw, 24vh); animation: hop .8s infinite alternate; }
+#party img:nth-child(even) { animation-delay: -.4s; }
+@keyframes hop { to { transform: translateY(-16px) } }
+@media (orientation: landscape) and (max-height: 520px) { #grid, #grid.three { grid-template: 1fr / repeat(4, 1fr); } #grid.three { grid-template: 1fr / repeat(3, 1fr); } #grid.three .card:last-child { grid-column: auto; } }
+</style>
+<script>
+"use strict";
+const stage = $("#stage");
+let state = null, shown = "";
+const pic = (n) => '<img src="' + file(n) + '" alt="' + n + '">';
+const numbers = ["", "", "", "three", "four", "five", "six"];
+async function act(m, ms) {
+  if (stage.classList.contains("busy")) return;
+  rest(ms);
+  const s = await move(Object.assign({ turn: state.turn }, m));
+  if (s) show(s, true); else stage.classList.remove("busy");
+}
+function show(s, mine) {
+  state = s;
+  const key = s.phase + s.turn;
+  if (key !== shown) { shown = key; draw(s, mine); }
+  if (s.phase === "gone") s.wrong.forEach((n, i) => {
+    const c = $('[data-n="' + n + '"]');
+    if (!c || c.classList.contains("no")) return;
+    c.classList.add("no"); c.disabled = true;
+    if (mine) say(s.still[i] ? "The " + n + " is still there. Look again!" : "There was no " + n + "!");
+  });
+}
+const starRow = (s) => '<div id="stars" aria-label="' + s.found.length + ' of ' + s.total + ' found">' + "★".repeat(s.found.length) + "<i>" + "★".repeat(s.total - s.found.length) + "</i></div>";
+function draw(s, mine) {
+  if (s.phase === "start") {
+    stage.innerHTML = '<button class="big" id="go" aria-label="Play">▶</button>';
+    $("#go").onclick = () => { say("Let's play!"); act({ do: "next" }, 3000); };
+  } else if (s.phase === "look") {
+    stage.innerHTML = starRow(s) + '<button id="eyes" aria-label="Look at the display">👀</button><button class="big wide" id="ready" aria-label="Ready">▶</button>';
+    $("#eyes").onclick = () => say("Look at the display, and remember all " + numbers[s.count] + " things.");
+    $("#ready").onclick = () => { say("Abracadabra!"); act({ do: "ready" }, 3000); };
+    rest(3000);
+    if (mine) say("Look at the " + numbers[s.count] + " things. Tap when you are ready.");
+  } else if (s.phase === "gone") {
+    stage.innerHTML = starRow(s) + '<div id="grid" class="' + (s.choices.length === 3 ? "three" : "") + '">' + s.choices.map((n) => '<button class="card" data-n="' + n + '" aria-label="' + n + '">' + pic(n) + "</button>").join("") + '</div><button class="big wide" id="again" aria-label="Look again">👀</button>';
+    for (const c of document.querySelectorAll(".card")) c.onclick = () => act({ do: "guess", thing: c.dataset.n }, 500);
+    $("#again").onclick = () => act({ do: "again" }, 3000);
+    rest(3000);
+    if (mine) setTimeout(() => { if (state.phase === "gone") say("What is missing?"); }, 2200);
+  } else if (s.phase === "found") {
+    stage.innerHTML = starRow(s) + pic(s.gone).replace("<img", '<img id="hero"') + '<div id="name">' + s.gone + '</div><button class="big wide" id="next" aria-label="Next">▶</button>';
+    $("#next").onclick = () => { if (s.found.length === s.total) say("You found them all!"); act({ do: "next" }, 3000); };
+    rest(3000);
+    if (mine) say("Yes! The " + s.gone + "!");
+  } else {
+    stage.innerHTML = '<div id="party">' + s.found.map(pic).join("") + '</div><button class="big wide" id="next" aria-label="Play again">▶</button>';
+    $("#next").onclick = () => act({ do: "next" }, 3000);
+    rest(3000);
+  }
+}
+watch(900, (s) => { if (!stage.classList.contains("busy") || !state) show(s, false); });
+</script>

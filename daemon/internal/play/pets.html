@@ -2,10 +2,7 @@
 #stage { display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; }
 #stars { font-size: 26px; letter-spacing: 5px; line-height: 1; color: #e5a712; }
 #stars i { font-style: normal; color: #dccfae; }
-.big { border-radius: 28px; background: #16798a; color: #fff; line-height: 1; font-size: 46px; box-shadow: 0 5px 0 #0d5461; transition: opacity .2s; }
-.big:active, #food:active { transform: translateY(4px); }
-#go { width: min(56vw, 46vh); height: min(56vw, 46vh); border-radius: 50%; font-size: min(26vw, 21vh); padding: 0 0 0 .14em; animation: beat 1.6s infinite; }
-@keyframes beat { 50% { transform: scale(1.06) } }
+#food:active { transform: translateY(4px); }
 #pet { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
 #pet img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 #pet.hop img { animation: hop .45s 4 alternate; }
@@ -22,7 +19,6 @@
 #food img { height: 78px; pointer-events: none; }
 #next { width: 100%; max-width: 560px; padding: 22px; }
 .off { opacity: .35; }
-.busy .big { opacity: .45; pointer-events: none; }
 #party { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: grid; grid-template: repeat(3, 1fr) / repeat(2, 1fr); }
 #party img { width: 100%; height: 100%; min-height: 0; object-fit: contain; animation: hop .7s infinite alternate; }
 #party img:nth-child(even) { animation-delay: -.35s; }
@@ -40,22 +36,7 @@ const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eig
 const mood = { hungry: 0, full: 1, burp: 2 };
 const img = (n) => '<img src="/files/' + n + '.png" alt="">';
 const some = (s, n) => words[n] + " " + (n === 1 ? s.food : s.foods);
-let state = null, shown = "", sending = 0, taught = false, resting = 0;
-function say(text) {
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en"; u.rate = .9; u.pitch = 1.2;
-    speechSynthesis.speak(u);
-  } catch (e) {}
-}
-// The display takes a moment to change, and an eager finger is kept from
-// running ahead of it. Filling the bowl never waits.
-function rest(ms) {
-  clearTimeout(resting);
-  stage.classList.add("busy");
-  resting = setTimeout(() => stage.classList.remove("busy"), ms);
-}
+let state = null, shown = "", sending = 0, taught = false;
 async function act(what) {
   sending++;
   const s = await move({ do: what, turn: state.turn });

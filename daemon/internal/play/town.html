@@ -1,0 +1,90 @@
+<style>
+#stage { display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; --below: 240px; }
+.map { background: #c4e8a4; border: 4px solid #1d2b32; border-radius: 16px; overflow: hidden; }
+.cells button { box-shadow: 0 0 0 1px rgba(47,110,40,.28); }
+.cells img { inset: 3%; width: 94%; height: 94%; }
+.cells img.road { inset: -.5px; width: calc(100% + 1px); height: calc(100% + 1px); }
+.hung .map { border: 12px solid #a8743a; border-radius: 6px; }
+.hung .cells button { box-shadow: none; }
+#pieces { width: 100%; max-width: 760px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+#pieces button { height: 62px; border-radius: 16px; background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.14); display: grid; place-items: center; min-width: 0; }
+#pieces img { width: 48px; height: 48px; pointer-events: none; }
+#pieces button[aria-pressed=true] { background: #ffd26e; box-shadow: 0 0 0 5px #e5a712; }
+#tools { display: flex; gap: 14px; }
+#tools button { width: 84px; height: 58px; font-size: 32px; border-radius: 18px; background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.14); position: relative; overflow: hidden; }
+#tools button[aria-pressed=true] { background: #ffd26e; box-shadow: 0 0 0 5px #e5a712; }
+#new::before { content: ""; position: absolute; inset: 0; background: #ff8f80; transform: scaleX(0); transform-origin: left; }
+#new.hold::before { transform: scaleX(1); transition: transform 1.2s linear; }
+#new span { position: relative; }
+@media (min-width: 740px) and (orientation: landscape) { #pieces { grid-template-columns: repeat(12, 1fr); } #stage { --below: 190px; } }
+@media (max-height: 520px) { #stage { gap: 8px; } #pieces button { height: 46px; } #pieces img { width: 38px; height: 38px; } #tools button { height: 44px; font-size: 26px; } #stage { --below: 136px; } }
+</style>
+<script>
+"use strict";
+const stage = $("#stage");
+let state = null, piece = "house", version = -1, sending = 0, built = false;
+async function act(m) {
+  sending++;
+  const s = await move(m);
+  sending--;
+  if (s && !sending) show(s);
+}
+function build(s) {
+  built = true;
+  stage.innerHTML = '<div class="map"><div class="cells">' + s.town.map(() => "<button></button>").join("") + '</div></div><div id="pieces">' +
+    s.pieces.map((n) => '<button data-n="' + n + '" aria-label="' + n + '"><img src="' + (n === "road" ? file("road-10") : file(n)) + '" alt=""></button>').join("") +
+    '</div><div id="tools"><button id="rub" aria-label="Take away">🧽</button><button id="hang" aria-label="Hang it up">🖼️</button><button id="new" aria-label="New town: hold"><span>🗑️</span></button></div>';
+  document.querySelectorAll(".cells button").forEach((b, i) => { b.onclick = () => place(i); });
+  for (const b of document.querySelectorAll("#pieces button")) b.onclick = () => { pick(b.dataset.n); say(b.dataset.n); };
+  $("#rub").onclick = () => pick("");
+  $("#hang").onclick = () => { say("What a wonderful town!"); act({ do: "hang" }); };
+  // Everybody's work is not gone with one tap: it takes a long press.
+  let held = 0, done = false;
+  const n = $("#new"), off = () => { clearTimeout(held); n.classList.remove("hold"); };
+  n.onpointerdown = () => { done = false; n.classList.add("hold"); held = setTimeout(() => { done = true; off(); say("A new town!"); act({ do: "new" }); }, 1200); };
+  n.onpointerup = n.onpointerleave = n.onpointercancel = off;
+  n.onclick = () => { if (!done) say("Hold to start a new town."); };
+  pick(piece);
+}
+function pick(n) {
+  piece = n;
+  for (const b of document.querySelectorAll("#pieces button")) b.setAttribute("aria-pressed", b.dataset.n === n);
+  $("#rub").setAttribute("aria-pressed", n === "");
+}
+function place(i) {
+  // The same thing on itself takes it away again.
+  const what = state.town[i] === piece ? "" : piece;
+  if (what === state.town[i]) return;
+  state.town[i] = what;
+  paint(state);
+  act({ do: "build", cell: i, piece: what });
+}
+const paved = (n) => n === "road" || n === "car";
+function road(t, i) {
+  const x = i % 7;
+  return (i >= 7 && paved(t[i - 7]) ? 1 : 0) + (x < 6 && paved(t[i + 1]) ? 2 : 0) + (i < 21 && paved(t[i + 7]) ? 4 : 0) + (x > 0 && paved(t[i - 1]) ? 8 : 0);
+}
+function paint(s) {
+  document.querySelectorAll(".cells button").forEach((b, i) => {
+    const n = s.town[i], key = n + (paved(n) ? road(s.town, i) : "");
+    b.setAttribute("aria-label", n || "Empty");
+    if (b.dataset.key === key) return;
+    const fresh = b.dataset.n !== n;
+    b.dataset.key = key; b.dataset.n = n;
+    b.innerHTML = (paved(n) ? '<img class="road" alt="" src="' + file("road-" + road(s.town, i)) + '">' : "") + (n && n !== "road" ? '<img class="' + (fresh ? "new" : "") + '" alt="" src="' + file(n) + '">' : "");
+  });
+}
+function show(s) {
+  state = s; version = s.version;
+  if (!built) {
+    if (!$("#go")) {
+      stage.innerHTML = '<button class="big" id="go" aria-label="Play">▶</button>';
+      $("#go").onclick = () => { say("Let's build a town! Pick something, then tap where it goes."); build(state); show(state); act({ do: "show" }); };
+    }
+    return;
+  }
+  stage.classList.toggle("hung", s.hung);
+  paint(s);
+}
+watch(900, (s) => { if (!sending && s.version !== version) show(s); });
+</script>

@@ -694,7 +694,11 @@ every subsystem against it and against what the network is doing.
   of legs has the same width where it is cut, which a test checks, so
   that any three fit; for the page each is filled with a colour. The
   pets (`display/pets.go`) are the animals' faces with moods, on bodies
-  of their own.
+  of their own. `display/things.go` has everything else by name
+  (`AnimalPicture` for the display, `Sticker` in colour for a phone),
+  and `display/maps.go` the map of 7 by 4 squares that the island and
+  the town share with their pages (`.map` in `frame.html`). An app with
+  a method `hung` that says true keeps its picture up for a day.
 
 ## The image
 

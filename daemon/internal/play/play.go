@@ -67,7 +67,7 @@ type app struct {
 }
 
 // apps are the apps the router comes with, in the gallery's order.
-var apps = []app{hiding, monsters, pets, drawing}
+var apps = []app{hiding, monsters, pets, island, town, missing, drawing}
 
 const iconSide = 192
 
@@ -171,6 +171,10 @@ func (h *Host) Status() Status {
 	return h.run.status
 }
 
+// hungFor is how long a picture stays that was hung up to be looked at:
+// an app with a method hung says whether one is.
+const hungFor = 24 * time.Hour
+
 // watch ends an app nobody plays any more.
 func (h *Host) watch(r *running) {
 	tick := time.NewTicker(min(h.Idle/4, 15*time.Second))
@@ -182,7 +186,11 @@ func (h *Host) watch(r *running) {
 		case <-tick.C:
 		}
 		h.mu.Lock()
-		ended := (time.Since(h.last) >= h.Idle || !h.Alive()) && h.end(r)
+		idle := h.Idle
+		if s, ok := r.s.(interface{ hung() bool }); ok && s.hung() {
+			idle = max(idle, hungFor)
+		}
+		ended := (time.Since(h.last) >= idle || !h.Alive()) && h.end(r)
 		h.mu.Unlock()
 		if ended && h.Ended != nil {
 			h.Ended()
@@ -258,6 +266,25 @@ func (h *Host) handler(r *running) http.Handler {
 		}
 	})
 	return mux
+}
+
+// stickers are the pictures of animals and things for the phone, drawn
+// when they are first asked for.
+var stickers sync.Map
+
+func sticker(name string) []byte {
+	if b, ok := stickers.Load(name); ok {
+		return b.([]byte)
+	}
+	thing, ok := strings.CutSuffix(name, ".png")
+	if !ok {
+		return nil
+	}
+	b := display.Sticker(thing, 320)
+	if b != nil {
+		stickers.Store(name, b)
+	}
+	return b
 }
 
 // page puts an app's part of a page into the frame they all have.

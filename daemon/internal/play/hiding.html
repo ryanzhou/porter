@@ -10,12 +10,8 @@
 .card:nth-child(3) { background: #f7a8b8; } .card:nth-child(4) { background: #aedd8e; }
 .card.no { opacity: .22; box-shadow: none; animation: shake .4s; }
 @keyframes shake { 25% { transform: translateX(-9px) } 50% { transform: translateX(9px) } 75% { transform: translateX(-6px) } }
-.big { width: 100%; max-width: 900px; border-radius: 28px; background: #16798a; color: #fff; font-size: 44px; line-height: 1; padding: 20px; box-shadow: 0 5px 0 #0d5461; transition: opacity .25s; }
-.big:active { transform: translateY(4px); }
-.busy .card, .busy .big { pointer-events: none; }
-.busy .big { opacity: .45; }
-#go { width: min(56vw, 46vh); height: min(56vw, 46vh); border-radius: 50%; font-size: min(26vw, 21vh); padding: 0 0 0 .14em; animation: beat 1.6s infinite; }
-@keyframes beat { 50% { transform: scale(1.06) } }
+.big:not(#go) { width: 100%; max-width: 900px; padding: 20px; }
+.busy .card { pointer-events: none; }
 #hero { width: min(80vw, 52vh); aspect-ratio: 1; animation: pop .5s; pointer-events: none; mix-blend-mode: multiply; }
 @keyframes pop { from { transform: scale(.2) rotate(-14deg) } 70% { transform: scale(1.12) } }
 #name { font-size: 46px; text-transform: capitalize; }
@@ -29,25 +25,7 @@
 "use strict";
 let shown = "", state = null;
 const stage = $("#stage");
-// The names are said aloud, for somebody who cannot read them yet.
-function say(text) {
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en"; u.rate = .9; u.pitch = 1.2;
-    speechSynthesis.speak(u);
-  } catch (e) {}
-}
-const a = (n) => (/^[aeiou]/.test(n) ? "an " : "a ") + n;
 const pic = (n) => '<img src="/files/' + n + '.png" alt="' + n + '">';
-// The display takes a moment to change. Until it has, there is nothing
-// new to look at, and an eager finger is kept from running ahead.
-let resting = 0;
-function rest(ms) {
-  clearTimeout(resting);
-  stage.classList.add("busy");
-  resting = setTimeout(() => stage.classList.remove("busy"), ms);
-}
 async function act(m, ms) {
   if (stage.classList.contains("busy")) return;
   rest(ms);
@@ -85,7 +63,7 @@ function draw(s, mine) {
     $("#hero").outerHTML = pic(s.animal).replace("<img", '<img id="hero"');
     $("#next").onclick = () => { say(s.found.length < s.total ? "Who's hiding now?" : "You found them all!"); act({ do: "next" }, 3000); };
     rest(3000);
-    if (mine) say("Yes! It's " + a(s.animal) + "!");
+    if (mine) say("Yes! It's " + an(s.animal) + "!");
   } else {
     stage.innerHTML = '<div id="party">' + s.found.map(pic).join("") + '</div><button class="big" id="again" aria-label="Play again">▶</button>';
     $("#again").onclick = () => { say("Who's hiding?"); act({ do: "next" }, 3000); };

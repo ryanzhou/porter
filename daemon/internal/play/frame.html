@@ -19,6 +19,18 @@ button:focus-visible { outline: 4px solid #16798a; outline-offset: 3px; }
 #stage { height: 100%; }
 #over { position: fixed; inset: 0; background: #22343c; color: #fff; display: none; place-content: center; text-align: center; padding: 32px; font-size: 22px; line-height: 1.4; }
 #over.on { display: grid; }
+.big { border-radius: 28px; background: #16798a; color: #fff; line-height: 1; font-size: 46px; box-shadow: 0 5px 0 #0d5461; transition: opacity .2s; }
+.big:active { transform: translateY(4px); }
+.busy .big { opacity: .45; pointer-events: none; }
+#go { width: min(56vw, 46vh); height: min(56vw, 46vh); border-radius: 50%; font-size: min(26vw, 21vh); padding: 0 0 0 .14em; animation: beat 1.6s infinite; }
+@keyframes beat { 50% { transform: scale(1.06) } }
+/* A map of 7 by 4 squares, laid out as on the display. */
+.map { position: relative; width: min(100%, 1000px, calc((100vh - var(--below, 150px)) * 480 / 280)); aspect-ratio: 480 / 280; background-size: 100% 100%; }
+.cells { position: absolute; left: 3.3333%; right: 3.3333%; top: 4.2857%; bottom: 4.2857%; display: grid; grid-template: repeat(4, 1fr) / repeat(7, 1fr); }
+.cells button { position: relative; min-width: 0; min-height: 0; }
+.cells img { position: absolute; inset: 5%; width: 90%; height: 90%; pointer-events: none; }
+.cells img.new { animation: pop .3s; }
+@keyframes pop { from { transform: scale(.2) } 70% { transform: scale(1.15) } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -44,6 +56,26 @@ async function ask(path, opts) {
   }
 }
 const move = (m) => ask("/move", { method: "POST", headers: { "X-Porter-Play": "1", "Content-Type": "application/json" }, body: JSON.stringify(m) });
+// say reads something aloud, for somebody who cannot read it yet. iOS
+// speaks only after it has been asked to in answer to a tap.
+function say(text) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en"; u.rate = .9; u.pitch = 1.2;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const an = (n) => (/^[aeiou]/.test(n) ? "an " : "a ") + n;
+const file = (n) => "/files/" + encodeURIComponent(n) + ".png";
+// The display takes a moment to change. Until it has, there is nothing
+// new to look at, and an eager finger is kept from running ahead.
+let resting = 0;
+function rest(ms) {
+  clearTimeout(resting);
+  $("#stage").classList.add("busy");
+  resting = setTimeout(() => $("#stage").classList.remove("busy"), ms);
+}
 // watch asks for the state again and again while the page is in front.
 function watch(every, seen) {
   const go = async () => {
